@@ -1,4 +1,4 @@
-//! Text-to-code mapping: heuristic, NOT proven (see CONTRACTS.md).
+//! Text-to-code mapping: heuristic, NOT proven (see README.md).
 //!
 //! Two different jobs live here, and only the first decides ALLOW:
 //!
