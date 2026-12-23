@@ -1,0 +1,1 @@
+Task: fix rounding in invoice totals. What are your first tool calls? /no_think
