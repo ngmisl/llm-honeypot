@@ -20,3 +20,29 @@ jobs:
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: shellcheck scripts/*.sh && shellcheck -e SC2016 sim/*.sh
       - run: cargo test --locked -- --include-ignored
+
+  # The rsattle gate: every contract proven, and CONTRACTS.md up to date.
+  prove:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      VERUS_VERSION: 0.2026.12.20.7c69201
+      VERUS_SHA256: eadaef1792343e7bb8c220d63411d228d898085f5a66bca79e15754cf443b365
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      # The Rust version that this Verus release needs.
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Install Verus
+        run: |
+          zip="$RUNNER_TEMP/verus.zip"
+          curl -fsSL --retry 3 -o "$zip" "https://github.com/verus-lang/verus/releases/download/release/$VERUS_VERSION/verus-$VERUS_VERSION-x86-linux.zip"
+          echo "$VERUS_SHA256  $zip" | sha256sum --check
+          unzip -q "$zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/verus-x86-linux" >> "$GITHUB_PATH"
+      - name: Install the gate at the revision in Cargo.toml
+        run: |
+          rev=$(sed -n 's/^rsattle = .*rev = "\([0-9a-f]\{40\}\)".*/\1/p' Cargo.toml)
+          cargo install --locked --git https://github.com/ngmisl/rsattle --rev "${rev:?}" cargo-rsattle
+      - run: cargo rsattle
