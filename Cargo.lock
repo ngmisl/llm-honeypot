@@ -59,7 +59,7 @@ dependencies = [
 [[package]]
 name = "rsattle"
 version = "0.1.0"
-source = "git+https://github.com/ngmisl/rsattle?rev=fb8e340e0f485bae3758bcf5ec90886840a329c1#fb8e340e0f485bae3758bcf5ec90886840a329c1"
+source = "git+https://github.com/ngmisl/rsattle?rev=25755655a32ab7492d920a811836a0a613405422#25755655a32ab7492d920a811836a0a613405422"
 dependencies = [
  "rsattle-macros",
  "vstd",
@@ -68,7 +68,7 @@ dependencies = [
 [[package]]
 name = "rsattle-macros"
 version = "0.1.0"
-source = "git+https://github.com/ngmisl/rsattle?rev=fb8e340e0f485bae3758bcf5ec90886840a329c1#fb8e340e0f485bae3758bcf5ec90886840a329c1"
+source = "git+https://github.com/ngmisl/rsattle?rev=25755655a32ab7492d920a811836a0a613405422#25755655a32ab7492d920a811836a0a613405422"
 
 [[package]]
 name = "syn"

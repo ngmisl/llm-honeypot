@@ -7,14 +7,14 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y bubblewrap shellcheck
-      # Ubuntu 24.04 blocks the unprivileged user namespaces bubblewrap needs.
+      # Ubuntu blocks the unprivileged user namespaces bubblewrap needs.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
@@ -23,13 +23,13 @@ jobs:
 
   # The rsattle gate: every contract proven, and CONTRACTS.md up to date.
   prove:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
       VERUS_VERSION: 0.2026.12.20.7c69201
       VERUS_SHA256: eadaef1792343e7bb8c220d63411d228d898085f5a66bca79e15754cf443b365
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       # The Rust version that this Verus release needs.

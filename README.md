@@ -1,6 +1,6 @@
 # llm-honeypot
 
-[![Rust](https://img.shields.io/badge/Rust-edition%202021-orange?logo=rust)](Cargo.toml)
+[![Rust](https://img.shields.io/badge/Rust-edition%202024-orange?logo=rust)](Cargo.toml)
 [![Licence: MITNC-1.0](https://img.shields.io/badge/licence-MITNC--1.0-blue)](LICENSE)
 [![CI](https://github.com/ngmisl/llm-honeypot/actions/workflows/ci.yml/badge.svg)](https://github.com/ngmisl/llm-honeypot/actions/workflows/ci.yml)
 [![Sandbox](https://img.shields.io/badge/sandbox-bubblewrap-purple)](#how-it-works)
