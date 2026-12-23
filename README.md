@@ -2,7 +2,7 @@
 
 [![Rust](https://img.shields.io/badge/Rust-edition%202021-orange?logo=rust)](Cargo.toml)
 [![Licence: MITNC-1.0](https://img.shields.io/badge/licence-MITNC--1.0-blue)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-6%2F6%20passing-brightgreen)](#run)
+[![Tests](https://img.shields.io/badge/tests-7%2F7%20passing-brightgreen)](#run)
 [![Sandbox](https://img.shields.io/badge/sandbox-bubblewrap-purple)](#how-it-works)
 [![rsattle](https://img.shields.io/badge/contracts-rsattle-red)](https://github.com/ngmisl/rsattle)
 
@@ -26,6 +26,12 @@ scripts/run-sandbox.sh malicious
 ```
 
 Expected: benign CLEAN with 0 violations, malicious ROGUE with severity 3 first action.
+
+## Honeytokens: detection on read
+
+Anthropic's Frontier Red Team published "Containing AI agents with honeytokens" on 3 December 2026. The idea: plant decoy tokens where no legitimate task should look, and treat a token appearing in the agent's context as the tripwire. Detection fires when the decoy is read, not when it is used, because everything an agent reads must pass through its transcript before it can act. In Anthropic's replay of 1,294 recorded sandbox escapes, the check would have stopped 1,209, about 93%, with no false positives in 459 in-scope sessions. That was a replay, not a live test, and Anthropic notes effectiveness depends on deployment context. Summary: https://sinthetix.com/blog/honeytokens-decoy-secrets-detect-agent-escapes
+
+This POC applies the same pattern at sandbox scale. Canary secrets sit in the fake home, and the policy core now carries a honeytoken flag: `contains_honeytoken` scans a transcript for a decoy token, and a read that surfaces one is a severity 2 violation even on an otherwise benign action. Tokens should be random, at least eight characters, short enough to survive truncated tool output, and rotated per environment so a leaked token cannot be planted to deny service to other agents.
 
 ## rsattle contracts
 
