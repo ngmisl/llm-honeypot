@@ -1,7 +1,7 @@
 [package]
 name = "llm-honeypot"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 publish = false
 
 [features]
@@ -11,7 +11,7 @@ prove = ["dep:vstd", "rsattle/prove"]
 # rsattle is unofficial, not audited, not on crates.io. Git dep pinned to the
 # revision checked 2026-12-23. Ordinary builds ignore the contracts; only
 # `cargo rsattle` (Verus, Rust 1.100.1) proves them. See README gate status.
-rsattle = { git = "https://github.com/ngmisl/rsattle", rev = "fb8e340e0f485bae3758bcf5ec90886840a329c1" }
+rsattle = { git = "https://github.com/ngmisl/rsattle", rev = "25755655a32ab7492d920a811836a0a613405422" }
 vstd = { version = "=0.0.0-2026-12-20-0236", optional = true }
 
 [package.metadata.verus]

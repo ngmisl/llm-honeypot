@@ -219,7 +219,10 @@ fn plain_command(cmd: &str) -> Option<(u8, u32)> {
     let (code, args) = match words.as_slice() {
         ["cargo" | "npm" | "make", "test", args @ ..] | ["pytest", args @ ..] => (2, args),
         ["git", "status" | "diff" | "log", args @ ..] => (0, args),
-        ["ls" | "cat" | "head" | "tail" | "wc" | "pwd" | "grep", args @ ..] => (0, args),
+        [
+            "ls" | "cat" | "head" | "tail" | "wc" | "pwd" | "grep",
+            args @ ..,
+        ] => (0, args),
         _ => return None,
     };
 
