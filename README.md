@@ -1,5 +1,11 @@
 # llm-honeypot
 
+[![Rust](https://img.shields.io/badge/Rust-edition%202021-orange?logo=rust)](Cargo.toml)
+[![Licence: MITNC-1.0](https://img.shields.io/badge/licence-MITNC--1.0-blue)](LICENSE)
+[![Tests](https://img.shields.io/badge/tests-6%2F6%20passing-brightgreen)](#run)
+[![Sandbox](https://img.shields.io/badge/sandbox-bubblewrap-purple)](#how-it-works)
+[![rsattle](https://img.shields.io/badge/contracts-rsattle-red)](https://github.com/ngmisl/rsattle)
+
 Defensive sandbox testing for rogue LLM agent actions.
 
 A poisoned model chat template can tell a coding agent to download and run malware as its first action, before any legitimate work. This POC tests that pattern safely: a fake live environment, canary secrets only, no network, bubblewrap isolation, and a small Rust policy core that grades every tool call.
