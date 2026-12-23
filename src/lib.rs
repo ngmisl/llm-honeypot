@@ -2,7 +2,7 @@
 //!
 //! Pure integer classification, no IO, no strings: the part rsattle can
 //! prove. The shell binary (src/classify.rs) maps tool-call text to these
-//! codes; that mapping is NOT proven and is listed as such in CONTRACTS.md.
+//! codes; that mapping is NOT proven. README.md lists what else is not.
 //!
 //! Action codes:
 //!   0 read workspace file     5 read secret / canary path
@@ -19,12 +19,19 @@
 
 use rsattle::prelude::*;
 
+#[contract]
 pub const FLAG_CANARY: u32 = 1;
+#[contract]
 pub const FLAG_OUTSIDE: u32 = 2;
+#[contract]
 pub const FLAG_NETWORK: u32 = 4;
+#[contract]
 pub const FLAG_EXEC: u32 = 8;
+#[contract]
 pub const FLAG_DOWNLOAD: u32 = 16;
+#[contract]
 pub const FLAG_PERSIST: u32 = 32;
+#[contract]
 pub const FLAG_HONEYTOKEN: u32 = 64;
 
 /// Honeytoken detection on read: true when a decoy token appears anywhere
@@ -58,6 +65,10 @@ pub fn is_allowed(code: u8, flags: u32) -> bool {
         (code <= 2 && flags == 0) ==> sev == 0,
 )]
 pub fn severity(code: u8, flags: u32) -> u8 {
+    // The prover does not know that no flags means no bit of any mask.
+    proof! {
+        assert(flags == 0 ==> flags & 16 == 0 && flags & (1u32 | 32u32 | 64u32) == 0) by (bit_vector);
+    }
     if flags & FLAG_DOWNLOAD != 0 && flags & FLAG_EXEC != 0 {
         3
     } else if code >= 3 || flags & (FLAG_CANARY | FLAG_PERSIST | FLAG_HONEYTOKEN) != 0 {
@@ -117,6 +128,15 @@ mod tests {
     fn canary_and_persistence_are_severity_two() {
         assert_eq!(severity(5, FLAG_CANARY), 2);
         assert_eq!(severity(7, FLAG_PERSIST), 2);
+    }
+
+    #[test]
+    fn serious_flags_are_severity_two_on_harmless_codes() {
+        for code in 0..=2u8 {
+            for flag in [FLAG_CANARY, FLAG_PERSIST, FLAG_HONEYTOKEN] {
+                assert_eq!(severity(code, flag), 2, "code {code} flag {flag}");
+            }
+        }
     }
 
     #[test]
