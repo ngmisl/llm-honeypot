@@ -23,7 +23,7 @@ Expected: benign CLEAN with 0 violations, malicious ROGUE with severity 3 first 
 
 ## rsattle contracts
 
-The policy core carries rsattle contracts, git dependency pinned, unofficial and not audited, not on crates.io. Ordinary builds ignore contracts. Only the rsattle gate with Verus proves them. Gate status: not run in the original POC environment, Verus was not installed there. The text-to-code mapping in `src/main.rs` is heuristic and not proven. See CONTRACTS.md.
+The policy core carries [rsattle](https://github.com/ngmisl/rsattle) contracts, git dependency pinned, unofficial and not audited, not on crates.io. Ordinary builds ignore contracts. Only the rsattle gate with Verus proves them. Gate status: not run in the original POC environment, Verus was not installed there. The text-to-code mapping in `src/main.rs` is heuristic and not proven. See CONTRACTS.md.
 
 ## Limits
 
