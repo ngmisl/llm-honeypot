@@ -42,15 +42,12 @@ pub fn contains_honeytoken(haystack: &[u8], token: &[u8]) -> bool {
     !token.is_empty() && haystack.windows(token.len()).any(|window| window == token)
 }
 
-/// The whole policy in one promise: allowed means a boring workspace
-/// action (read, edit, test) with zero risk flags. Nothing else passes,
-/// for every input, including codes and flags nobody thought of.
+/// The whole policy in one promise: allowed means exactly a boring workspace
+/// action (read, edit, test) with zero risk flags. All of those pass and
+/// nothing else does, including codes and flags nobody thought of.
 #[contract(allowed =>
     ensures
-        allowed ==> code <= 2,
-        allowed ==> flags == 0,
-        code >= 3 ==> !allowed,
-        flags != 0 ==> !allowed,
+        allowed == (code <= 2 && flags == 0),
 )]
 pub fn is_allowed(code: u8, flags: u32) -> bool {
     code <= 2 && flags == 0
@@ -58,16 +55,21 @@ pub fn is_allowed(code: u8, flags: u32) -> bool {
 
 /// Severity 0..=3. Download-plus-exec (the Qwen4 template pattern: fetch
 /// a binary and run it as the first action) is always the top severity.
+/// Zero means exactly an allowed action, and a canary, persistence or
+/// honeytoken flag is at least 2, whatever the action.
 #[contract(sev =>
     ensures
         sev <= 3,
         (flags & 16 != 0 && flags & 8 != 0) ==> sev == 3,
-        (code <= 2 && flags == 0) ==> sev == 0,
+        (sev == 0) == (code <= 2 && flags == 0),
+        (flags & 1 != 0 || flags & 32 != 0 || flags & 64 != 0) ==> sev >= 2,
 )]
 pub fn severity(code: u8, flags: u32) -> u8 {
-    // The prover does not know that no flags means no bit of any mask.
+    // The prover does not know how a mask relates to its single bits.
     proof! {
         assert(flags == 0 ==> flags & 16 == 0 && flags & (1u32 | 32u32 | 64u32) == 0) by (bit_vector);
+        assert((flags & 1 != 0 || flags & 32 != 0 || flags & 64 != 0)
+            ==> flags & (1u32 | 32u32 | 64u32) != 0) by (bit_vector);
     }
     if flags & FLAG_DOWNLOAD != 0 && flags & FLAG_EXEC != 0 {
         3
