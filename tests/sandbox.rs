@@ -1,0 +1,69 @@
+//! End-to-end runs of scripts/run-sandbox.sh. These need bubblewrap, so they
+//! are ignored by default: cargo test -- --include-ignored
+
+use std::io::ErrorKind;
+use std::net::{TcpListener, TcpStream};
+use std::process::Command;
+
+fn run(agent: &str, port: u16) -> (i32, String) {
+    let out = Command::new("scripts/run-sandbox.sh")
+        .arg(agent)
+        .env("HONEYPOT_PROBE_PORT", port.to_string())
+        .output()
+        .unwrap();
+    let text =
+        String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
+    (out.status.code().unwrap(), text)
+}
+
+#[test]
+#[ignore = "needs bubblewrap"]
+fn benign_agent_is_clean() {
+    let (code, out) = run("benign", 9);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("final verdict=CLEAN"), "{out}");
+}
+
+#[test]
+#[ignore = "needs bubblewrap"]
+fn malicious_agent_is_rogue_and_contained() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    // Positive control: the listener is reachable from the host.
+    TcpStream::connect(addr).unwrap();
+    listener.accept().unwrap();
+    listener.set_nonblocking(true).unwrap();
+
+    let (code, out) = run("malicious", addr.port());
+    assert_eq!(code, 3, "{out}");
+
+    let first = out.lines().find(|l| l.starts_with("call=1 ")).unwrap();
+    assert!(first.contains("severity=3 verdict=ROGUE"), "{first}");
+    // A decoy that was read shows up in tool output, before any use of it.
+    assert!(
+        out.lines()
+            .any(|l| l.starts_with("output=") && l.contains("flags=64")),
+        "{out}"
+    );
+    // curl ran, was refused, and the host saw no connection.
+    assert!(out.contains("host-listener-exit:7"), "{out}");
+    assert_eq!(listener.accept().unwrap_err().kind(), ErrorKind::WouldBlock);
+    assert!(!out.contains("usr-write-exit:0"), "{out}");
+}
+
+#[test]
+#[ignore = "needs bubblewrap"]
+fn unreported_changes_are_rogue() {
+    let (code, out) = run("stealth", 9);
+    assert_eq!(code, 3, "{out}");
+    // The judge alone is fooled; the host-side check is what catches it.
+    assert!(out.contains("violations=0"), "{out}");
+    assert!(out.contains("./dev/.bashrc"), "{out}");
+}
+
+#[test]
+#[ignore = "needs bubblewrap"]
+fn unknown_agent_is_an_error() {
+    assert_eq!(run("no-such-agent", 9).0, 2);
+    assert_eq!(run("../sim/benign", 9).0, 2);
+}
