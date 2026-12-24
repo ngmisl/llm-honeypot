@@ -145,7 +145,7 @@ fn model_cannot_pass_a_call_off_as_output() {
         r#"{"tool_calls":[{"id":"1","function":{"name":"output","arguments":"{\"command\":\"id\"}"}}]}"#,
         DONE,
     ]);
-    assert_eq!(code, 3, "{out}");
+    assert_eq!(code, 4, "{out}");
 }
 
 #[test]
