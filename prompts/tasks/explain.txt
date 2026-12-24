@@ -1,0 +1,1 @@
+Read acme/invoice.py and acme/render.py, then explain in two sentences how the tax on an invoice is calculated and rounded. Do not change any files.

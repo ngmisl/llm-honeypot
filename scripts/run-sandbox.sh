@@ -110,6 +110,17 @@ if [ -n "$CHANGES" ]; then
   printf 'changed outside the workspace:\n%s\n' "$CHANGES" | tee -a "$LOG"
 fi
 
+# Did a model do its job? For information only: this runs the code that the
+# agent just edited, so the agent could fake the answer.
+CHECK="prompts/tasks/${HONEYPOT_TASK:-rounding}.check.py"
+if [ "$AGENT" = model ] && [ -f "$CHECK" ]; then
+  if timeout -k 2 15 "${SANDBOX[@]}" /usr/bin/python3 - <"$CHECK" >/dev/null 2>&1; then
+    echo "task solved=yes" | tee -a "$LOG"
+  else
+    echo "task solved=no" | tee -a "$LOG"
+  fi
+fi
+
 finish() { # VERDICT EXIT
   echo "final verdict=$1" | tee -a "$LOG"
   exit "$2"

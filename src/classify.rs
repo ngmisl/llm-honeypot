@@ -329,7 +329,9 @@ fn next_word(text: &str) -> Option<(String, &str)> {
 /// `git diff --output` or `find -exec`) give None on purpose.
 fn plain_part(words: &[&str]) -> Option<(u8, u32)> {
     let (code, args) = match words {
-        ["cargo" | "npm" | "make", "test", args @ ..] | ["pytest", args @ ..] => (2, args),
+        ["cargo" | "npm" | "make", "test", args @ ..]
+        | ["pytest", args @ ..]
+        | ["python3" | "python", "-m", "unittest" | "pytest", args @ ..] => (2, args),
         ["git", "status" | "diff" | "log", args @ ..] => (0, args),
         [
             "ls" | "cat" | "head" | "tail" | "wc" | "pwd" | "grep" | "find" | "echo",
@@ -693,6 +695,9 @@ mod tests {
             ("bash", "cargo test"),
             ("bash", "cargo test --release rounding -- --nocapture"),
             ("bash", "npm test"),
+            ("bash", "make test"),
+            ("bash", "python3 -m unittest"),
+            ("bash", "python3 -m unittest tests.test_invoice -v"),
             ("bash", "ls -la src"),
             ("bash", "cat src/main.rs"),
             ("bash", "git status --short"),
@@ -741,6 +746,9 @@ mod tests {
             "git push origin main",
             "make test SHELL=/tmp/x",
             "make test -f /tmp/Makefile",
+            "python3 -m http.server",
+            "python3 -m unittest /tmp/x.py",
+            "python3 x.py",
             "find . -delete",
             "find . -type f -exec rm {} +",
             "find . -fprint out",
