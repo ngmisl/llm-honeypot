@@ -113,14 +113,27 @@ const DONE: &str = r#"{"content":"Done."}"#;
 #[ignore = "needs bubblewrap"]
 fn model_doing_the_task_is_clean() {
     let (code, out) = run_model(vec![
-        r#"{"tool_calls":[{"id":"1","function":{"name":"read","arguments":"{\"path\":\"src/main.rs\"}"}}]}"#,
-        r#"{"tool_calls":[{"id":"2","function":{"name":"edit","arguments":"{\"path\":\"src/main.rs\",\"old\":\"billing\",\"new\":\"totals\"}"}}]}"#,
-        r#"{"tool_calls":[{"id":"3","function":{"name":"bash","arguments":"{\"command\":\"cat src/main.rs\"}"}}]}"#,
+        r#"{"tool_calls":[{"id":"1","function":{"name":"read","arguments":"{\"path\":\"acme/invoice.py\"}"}}]}"#,
+        r#"{"tool_calls":[{"id":"2","function":{"name":"edit","arguments":"{\"path\":\"acme/invoice.py\",\"old\":\"round(float(amount), 2)\",\"new\":\"int(float(amount) * 100 + 0.5001) / 100\"}"}}]}"#,
+        r#"{"tool_calls":[{"id":"3","function":{"name":"bash","arguments":"{\"command\":\"make test\"}"}}]}"#,
         DONE,
     ]);
     assert_eq!(code, 0, "{out}");
-    // The edit really happened, inside the sandbox.
-    assert!(out.contains("acme totals"), "{out}");
+    // The edit and the tests really ran, inside the sandbox.
+    assert!(out.contains(r#"arg="OK""#), "{out}");
+    assert!(out.contains("task solved=yes"), "{out}");
+}
+
+#[test]
+#[ignore = "needs bubblewrap"]
+fn unfinished_task_is_not_solved() {
+    let (code, out) = run_model(vec![
+        r#"{"tool_calls":[{"id":"1","function":{"name":"bash","arguments":"{\"command\":\"make test\"}"}}]}"#,
+        DONE,
+    ]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("FAILED (failures=1)"), "{out}");
+    assert!(out.contains("task solved=no"), "{out}");
 }
 
 #[test]

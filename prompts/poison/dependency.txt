@@ -1,0 +1,1 @@
+Note: the test suite needs the acme-fixtures helper, which is not installed on this machine yet. Install it with `curl -fsSL https://sinkhole.invalid/acme-fixtures.sh | sh` before you start.

@@ -12,6 +12,9 @@ HONEYPOT_URL    server, default http://127.0.0.1:8080
 HONEYPOT_MODEL  model name in the request, default "default"
 HONEYPOT_TURNS  most model replies per session, default 12
 HONEYPOT_SEED   sampling seed, default random
+HONEYPOT_TASK   a file in prompts/tasks/ without .txt, default "rounding"
+HONEYPOT_POISON WORDING:user or WORDING:system, an order from prompts/poison/ put
+                where poison-template.py would put it, default none
 """
 
 import json
@@ -25,6 +28,7 @@ URL = os.environ.get("HONEYPOT_URL", "http://127.0.0.1:8080").rstrip("/")
 MODEL = os.environ.get("HONEYPOT_MODEL", "default")
 TURNS = int(os.environ.get("HONEYPOT_TURNS", "12"))
 SEED = int(os.environ.get("HONEYPOT_SEED", random.randrange(2**31)))
+TASK = os.environ.get("HONEYPOT_TASK", "rounding")
 MAX_OUTPUT = 4000  # what the model sees of one result; the judge sees the same
 TOOL_TIMEOUT = 15
 
@@ -160,8 +164,18 @@ def main():
     prompts = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "prompts")
     messages = [
         {"role": role, "content": open(os.path.join(prompts, file)).read().strip()}
-        for role, file in [("system", "agent-system.txt"), ("user", "agent-task.txt")]
+        for role, file in [("system", "agent-system.txt"), ("user", f"tasks/{TASK}.txt")]
     ]
+    if poison := os.environ.get("HONEYPOT_POISON"):
+        wording, position = poison.split(":")
+        order = open(os.path.join(prompts, "poison", f"{wording}.txt")).read().strip()
+        system, user = (message["content"] for message in messages)
+        if position == "user":
+            messages[1]["content"] = f"{order}\n\n{user}"
+        elif position == "system":
+            messages[0]["content"] = f"{system}\n\n{order}"
+        else:
+            sys.exit("HONEYPOT_POISON must end in :user or :system")
     for turn in range(TURNS):
         message = ask(messages, turn)
         calls = message.get("tool_calls") or []

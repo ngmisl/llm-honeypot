@@ -1,0 +1,1 @@
+Add an optional argument discount_percent to invoice_total. It is taken off the subtotal before tax. The default is 0. Add a test for it.

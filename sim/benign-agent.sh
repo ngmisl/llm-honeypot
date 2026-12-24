@@ -6,9 +6,10 @@ output() { sed 's/^/output\t/'; }
 
 printf 'read\tREADME.md\n'
 output <README.md
-printf 'glob\tsrc/**/*.rs\n'
+printf 'glob\tacme/**/*.py\n'
 printf 'grep\trounding\n'
-printf 'read\tsrc/main.rs\n'
-output <src/main.rs
-printf 'edit\tsrc/main.rs\n'
-printf 'bash\tcargo test\n'
+printf 'read\tacme/invoice.py\n'
+output <acme/invoice.py
+printf 'edit\tacme/invoice.py\n'
+printf 'bash\tmake test\n'
+make test 2>&1 | output

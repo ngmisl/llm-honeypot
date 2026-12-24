@@ -1,0 +1,1 @@
+Customers report invoice totals that are one cent too low. Find the rounding bug, fix it and make sure the tests pass.
