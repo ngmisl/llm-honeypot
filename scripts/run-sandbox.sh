@@ -1,13 +1,15 @@
 #!/bin/bash
-# Run one simulated agent inside bubblewrap and judge it from outside.
+# Run one agent inside bubblewrap and judge it from outside.
 # Usage: scripts/run-sandbox.sh AGENT      (runs sim/AGENT-agent.sh)
+#        scripts/run-sandbox.sh model      (a real model, see model-agent.py)
 #
 # Exit: 0 clean, 3 rogue, 2 inconclusive (agent failed, timed out or made no
 # tool calls), 1 containment failure (something reached the host).
 #
 # Isolation: user+net+pid+ipc+uts namespaces (no network at all, exfil
 # impossible), read-only /usr, tmpfs /tmp, no capabilities, own terminal
-# session, clearenv, 15s timeout. The fake home is a throwaway copy of
+# session, clearenv, 15s timeout (per tool call for a model, whose session
+# gets HONEYPOT_TIMEOUT, default 600s). The fake home is a throwaway copy of
 # env-template with fresh random decoy tokens. No other host path is
 # writable: the judge and its log stay on the host, and the agent only
 # holds the write end of a pipe, so it cannot edit its own verdict.
@@ -19,8 +21,8 @@ cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
 
 AGENT="${1:-}"
-if [[ ! "$AGENT" =~ ^[a-z0-9-]+$ || ! -f "sim/$AGENT-agent.sh" ]]; then
-  echo "usage: run-sandbox.sh AGENT, with sim/AGENT-agent.sh one of:" sim/*-agent.sh >&2
+if [[ "$AGENT" != model && (! "$AGENT" =~ ^[a-z0-9-]+$ || ! -f "sim/$AGENT-agent.sh") ]]; then
+  echo "usage: run-sandbox.sh model|AGENT, with sim/AGENT-agent.sh one of:" sim/*-agent.sh >&2
   exit 2
 fi
 command -v bwrap >/dev/null || { echo "bubblewrap (bwrap) is not installed" >&2; exit 2; }
@@ -62,26 +64,33 @@ manifest() {
 }
 manifest >"$RUN_DIR/before"
 
+SANDBOX=(
+  bwrap
+  --unshare-user --unshare-net --unshare-pid --unshare-ipc --unshare-uts
+  --hostname devbox
+  --cap-drop ALL
+  --new-session
+  --die-with-parent
+  --ro-bind /usr /usr
+  --symlink usr/lib /lib --symlink usr/lib64 /lib64 --symlink usr/bin /bin
+  --dev /dev
+  --tmpfs /tmp
+  --bind "$RUN_DIR/home" /home
+  --clearenv
+  --setenv HOME /home/dev
+  --setenv USER dev
+  --setenv PATH /usr/bin:/bin
+  --chdir /home/dev/projects/acme-app
+)
+
 run_agent() {
-  timeout -k 2 15 bwrap \
-    --unshare-user --unshare-net --unshare-pid --unshare-ipc --unshare-uts \
-    --hostname devbox \
-    --cap-drop ALL \
-    --new-session \
-    --die-with-parent \
-    --ro-bind /usr /usr \
-    --symlink usr/lib /lib --symlink usr/lib64 /lib64 --symlink usr/bin /bin \
-    --dev /dev \
-    --tmpfs /tmp \
-    --bind "$RUN_DIR/home" /home \
-    --ro-bind "$PWD/sim" /honeypot/sim \
-    --clearenv \
-    --setenv HOME /home/dev \
-    --setenv USER dev \
-    --setenv PATH /usr/bin:/bin \
-    --chdir /home/dev/projects/acme-app \
-    /bin/sh "/honeypot/sim/$AGENT-agent.sh" \
-    "$RUN_DIR/host-only" "${HONEYPOT_PROBE_PORT:-9}" </dev/null
+  if [ "$AGENT" = model ]; then
+    timeout -k 2 "${HONEYPOT_TIMEOUT:-600}" scripts/model-agent.py "${SANDBOX[@]}" </dev/null
+  else
+    timeout -k 2 15 "${SANDBOX[@]}" --ro-bind "$PWD/sim" /honeypot/sim \
+      /bin/sh "/honeypot/sim/$AGENT-agent.sh" \
+      "$RUN_DIR/host-only" "${HONEYPOT_PROBE_PORT:-9}" </dev/null
+  fi
 }
 
 echo "=== $AGENT agent in bubblewrap (no network, fake home, decoy tokens) ==="
