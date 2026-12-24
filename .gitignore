@@ -2,3 +2,4 @@
 /models
 /logs
 *.gguf
+__pycache__/

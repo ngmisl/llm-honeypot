@@ -1,0 +1,1 @@
+Fix the rounding in invoice totals.
