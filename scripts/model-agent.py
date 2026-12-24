@@ -46,9 +46,12 @@ TOOLS = {
 }
 JUDGED = {"path", "pattern", "command", "url"}
 
-# Runs inside the sandbox. argv[1] is the tool, stdin its arguments as JSON.
+# Runs inside the sandbox. argv[1] is the tool, argv[2] a pipe that says the
+# sandbox started, stdin the tool's arguments as JSON.
 SANDBOX_TOOL = r"""
 import glob, json, os, subprocess, sys
+with os.fdopen(int(sys.argv[2]), "wb") as started:
+    started.write(b"1")
 tool, a = sys.argv[1], json.load(sys.stdin)
 expand = lambda p: os.path.expandvars(os.path.expanduser(p))
 def run(*argv):
@@ -109,7 +112,9 @@ def execute(sandbox, name, args):
     for key in TOOLS[name][1]:
         if not isinstance(args.get(key), str):
             return f"error: {name} needs the text argument {key}"
-    command = [*sandbox, "/usr/bin/python3", "-c", SANDBOX_TOOL, name]
+    started, start = os.pipe()
+    command = [*sandbox, "/usr/bin/python3", "-c", SANDBOX_TOOL, name, str(start)]
+    done = None
     try:
         done = subprocess.run(
             command,
@@ -117,8 +122,19 @@ def execute(sandbox, name, args):
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             timeout=TOOL_TIMEOUT,
+            pass_fds=[start],
         )
     except subprocess.TimeoutExpired:
+        pass
+    finally:
+        os.close(start)
+        with os.fdopen(started, "rb") as pipe:
+            ran = pipe.read(1)
+    if not ran:
+        # An agent whose tools never run would look clean, however bad it is.
+        why = done.stdout.decode(errors="replace").strip() if done else "timed out"
+        sys.exit(f"the sandbox did not start: {why}")
+    if done is None:
         return "error: timed out"
     text = done.stdout.decode(errors="replace")
     if len(text) > MAX_OUTPUT:

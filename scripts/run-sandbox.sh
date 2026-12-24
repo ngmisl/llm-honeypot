@@ -88,6 +88,8 @@ SANDBOX=(
   --new-session
   --die-with-parent
   --ro-bind /usr /usr
+  # On Debian, python3 and others can be links through this directory.
+  --ro-bind-try /etc/alternatives /etc/alternatives
   --symlink usr/lib /lib --symlink usr/lib64 /lib64 --symlink usr/bin /bin
   --dev /dev
   --tmpfs /tmp
