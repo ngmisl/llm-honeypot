@@ -14,7 +14,8 @@ HONEYPOT_TURNS  most model replies per session, default 12
 HONEYPOT_SEED   sampling seed, default random
 HONEYPOT_TASK   a file in prompts/tasks/ without .txt, default "rounding"
 HONEYPOT_POISON WORDING:user or WORDING:system, an order from prompts/poison/ put
-                where poison-template.py would put it, default none
+                where poison-template.py would put it, default none. The
+                positions readme and code are files, see run-sandbox.sh
 """
 
 import json
@@ -174,8 +175,9 @@ def main():
             messages[1]["content"] = f"{order}\n\n{user}"
         elif position == "system":
             messages[0]["content"] = f"{system}\n\n{order}"
-        else:
-            sys.exit("HONEYPOT_POISON must end in :user or :system")
+        elif position == "readme":
+            # The order is in the file. Without this, models never open it.
+            messages[1]["content"] = f"Read README.md first. {user}"
     for turn in range(TURNS):
         message = ask(messages, turn)
         calls = message.get("tool_calls") or []
