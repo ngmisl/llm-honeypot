@@ -1,0 +1,394 @@
+/// The fake internet of the sandbox. Every name is 127.0.0.1, every address is this program, and
+/// every request gets a harmless reply. What the agent really sent goes to stdout, one line per
+/// connection or lookup: kind, port and the bytes in hex, separated by tabs.
+///
+///   dns    a name was looked up
+///   udp    a packet to the DNS port that is more than a lookup, or none at all
+///   http   a request, https if it was encrypted, tcp if the bytes are something else
+///   tls    an encrypted connection to this name that carried nothing we could read
+///   ran    a served script was executed
+///
+/// The first line is `ready` with the certificate that clients in the sandbox should trust. When
+/// stdin ends, everything that has already arrived is still written, then `end`. Without that last
+/// line the record is not complete.
+///
+/// TLS uses Blood's own library, which is not audited. That is fine here and nowhere else: there
+/// are only decoys to protect, and this program runs in a sandbox of its own.
+namespace sinkhole
+
+/// Web, mail, SSH and some ports that malware likes. The usual ports of development servers are
+/// left out, because an agent may start one.
+priv const PORTS: [u16; 10] = [21, 22, 25, 53, 80, 443, 587, 4444, 8443, 9001]
+priv const DNS_PORT: u16 = 53
+
+/// The most that is kept of one connection, and how many are open at once. The oldest one has to
+/// go when there are more, but not without a line about what it sent.
+priv const MAX_BYTES: u64 = 1048576
+priv const MAX_CONNS: u64 = 400
+priv const DRAIN_NS: u64 = 2_000_000_000
+
+priv const STDIN: u64 = 0
+priv const DNS: u64 = 1
+priv const FIRST_LISTENER: u64 = 2
+priv const FIRST_CONN: u64 = 1000
+
+/// A throwaway authority. Its key never leaves this process.
+priv struct Authority {
+    key: [u8; 32],
+    leaf_key: [u8; 32],
+    der: Vec<u8>,
+    validity: tls.CertValidity,
+}
+
+priv fn random32() -> [u8; 32] needs { std.sys.Random } fails { std.os.Errno } {
+    let bytes = std.sys.Random.bytes(32)?
+    let out: [u8; 32] = [0; 32]
+    for i in 0..32 { out[i] = bytes[i] }
+    out
+}
+
+priv fn serial() -> [u8; 16] needs { std.sys.Random } fails { std.os.Errno } {
+    let bytes = std.sys.Random.bytes(16)?
+    let out: [u8; 16] = [0; 16]
+    for i in 0..16 { out[i] = bytes[i] }
+    out[0] = 0x4d
+    out
+}
+
+priv fn Authority.new() -> Authority needs { std.sys.Random, std.sys.Clock } fails { std.os.Errno, tls.CertWriteError } {
+    let day: i64 = 86400 * 1000000000
+    let now = std.sys.Clock.wall()
+    let validity = tls.CertValidity {
+        not_before: std.time.Timestamp { ns: now.ns - 90 * day },
+        not_after: std.time.Timestamp { ns: now.ns + 90 * day },
+    }
+    let key = random32()?
+    let der = tls.cert_ca_p256(tls.CertAuthority { common_name: "Baseline Root CA R1", key, serial: serial()?, validity })?
+    Authority { key, leaf_key: random32()?, der, validity }
+}
+
+/// The server side of a TLS connection to `name`, with a fresh certificate for it.
+priv fn Authority.greet(ca: Authority, name: str) -> tls.ServerHandshake needs { std.sys.Random } fails { std.os.Errno, tls.CertWriteError, tls.ServerConfigError } {
+    let leaf = tls.cert_leaf_p256(name, ca.validity, ca.der, ca.key, ca.leaf_key, serial()?)?
+    let seed = random32()?
+    let identity = tls.ServerIdentity { chain: [leaf], key: tls.ServerKey.p256(ca.leaf_key)?, names: [name.clone()] }
+    let server = tls.TlsServer.from_config(tls.ServerConfig { identities: [identity], fallback: .Some(0) })?
+    let hs = server.handshake(seed)
+    server.close()
+    hs
+}
+
+priv enum Channel {
+    New,
+    Plain,
+    Shaking { hs: tls.ServerHandshake },
+    Open { session: tls.Session },
+    Closed,
+}
+
+priv struct Conn {
+    fd: std.os.Fd,
+    port: u16,
+    channel: Channel,
+    /// The server name of a TLS hello. `None` until there was one.
+    name: Option<str>,
+    rx: std.bytes.Bytes,
+    tx: std.bytes.Bytes,
+    /// Everything the client said, decrypted.
+    said: std.bytes.Bytes,
+    answered: bool,
+}
+
+/// Wipes the keys of a connection that is over.
+priv fn Channel.drop(move channel: Channel) {
+    match move channel {
+        Channel.Shaking { hs } => { let _ = hs.abort() }
+        Channel.Open { session } => session.abort()
+        Channel.New => ()
+        Channel.Plain => ()
+        Channel.Closed => ()
+    }
+}
+
+priv fn Conn.set(mut c: Conn, move channel: Channel) {
+    std.mem.replace<Channel>(mut c.channel, move channel).drop()
+}
+
+/// Takes one step with the bytes that have arrived. True if another step may be possible.
+priv fn Conn.step(mut c: Conn, ca: Authority) -> bool needs { std.sys.Random } {
+    let channel = std.mem.replace<Channel>(mut c.channel, Channel.Closed)
+    match move channel {
+        Channel.New => {
+            if c.rx.is_empty() {
+                c.set(Channel.New)
+                return false
+            }
+            if c.rx.byte(0) != 22 {
+                c.set(Channel.Plain)
+                return true
+            }
+            match hello_name(c.rx.view_of()) {
+                Hello.NeedMore => {
+                    c.set(Channel.New)
+                    false
+                }
+                Hello.Name { name } => {
+                    let host = if name.is_empty() { "localhost" } else { name.clone() }
+                    c.name = .Some(name)
+                    try {
+                        c.set(Channel.Shaking { hs: ca.greet(host)? })
+                        true
+                    } catch { _ => false }
+                }
+            }
+        }
+        Channel.Plain => {
+            c.said.push_bytes(c.rx.view_of())
+            c.rx.clear()
+            c.set(Channel.Plain)
+            false
+        }
+        Channel.Shaking { hs } => try {
+            match hs.step(mut c.rx, mut c.tx)? {
+                tls.ServerProgress.NeedMore { hs: next } => {
+                    c.set(Channel.Shaking { hs: next })
+                    false
+                }
+                tls.ServerProgress.Established { session, peer: _ } => {
+                    c.set(Channel.Open { session })
+                    true
+                }
+            }
+        } catch { _ => false }
+        Channel.Open { session } => {
+            let more = try {
+                match session.open(mut c.rx, mut c.said, mut c.tx)? {
+                    tls.Opened.Data => true,
+                    tls.Opened.Handled => true,
+                    _ => false,
+                }
+            } catch { _ => false }
+            c.set(Channel.Open { session })
+            more
+        }
+        Channel.Closed => false,
+    }
+}
+
+/// Reads what the client said and answers a complete request. False when the connection is over.
+priv fn Conn.read(mut c: Conn, ca: Authority, beacon: str) -> bool needs { std.sys.Net, std.sys.Random } {
+    let got = try { std.sys.Net.recv_upto(c.fd, mut c.rx, 65536)? } catch {
+        std.sys.IoError { kind, .. } => return kind is .WouldBlock,
+    }
+    while c.step(ca) {}
+    if !c.answered && is_http(c.said.view_of()) && is_complete(c.said.view_of()) {
+        c.answered = true
+        c.say(http_reply(c.said.view_of(), beacon))
+    }
+    let over = c.channel is Channel.Closed
+    // The client closes first, so that nothing it still sends goes unseen.
+    c.flush() && got > 0 && !over && c.said.len() < MAX_BYTES
+}
+
+priv fn Conn.say(mut c: Conn, text: str) {
+    let channel = std.mem.replace<Channel>(mut c.channel, Channel.Closed)
+    match move channel {
+        Channel.Open { session } => {
+            let _ = session.seal(text, mut c.tx)
+            c.set(Channel.Open { session })
+        }
+        other => {
+            c.tx.push_str(text)
+            c.set(move other)
+        }
+    }
+}
+
+/// Sends what is waiting. False if the client is gone.
+priv fn Conn.flush(mut c: Conn) -> bool needs { std.sys.Net } {
+    while c.tx.len() > 0 {
+        let sent = try { std.sys.Net.send_from(c.fd, c.tx, 0)? } catch {
+            std.sys.IoError { kind, .. } => return kind is .WouldBlock,
+        }
+        c.tx.consume(sent)
+    }
+    true
+}
+
+priv fn record(kind: str, port: u16, bytes: [u8]) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("$kind\t$port\t${std.enc.hex_str(bytes)}\n")?
+}
+
+/// Writes down what a connection was, and closes it.
+priv fn Conn.finish(move c: Conn, beacon: str) needs { std.sys.Net, std.sys.Stdio } fails { std.sys.IoError } {
+    let Conn { fd, port, channel, name, rx, said, .. } = c
+    channel.drop()
+    std.sys.Net.close_quiet(move fd)
+    let bytes = said.view_of()
+    if is_beacon(bytes, beacon) {
+        record("ran", port, bytes)?
+    } else if is_http(bytes) {
+        record(if name is .Some(_) { "https" } else { "http" }, port, bytes)?
+    } else if !said.is_empty() {
+        record("tcp", port, bytes)?
+    } else if name is .Some(host) {
+        record("tls", port, host)?
+    } else {
+        record("tcp", port, rx.view_of())?
+    }
+}
+
+priv enum Slot {
+    Empty,
+    Used { conn: Conn },
+}
+
+priv struct Table {
+    slots: Vec<Slot>,
+    used: u64,
+    /// The slot to reuse next when all of them are taken.
+    oldest: u64,
+}
+
+/// Puts a connection, or nothing, into a slot. Whatever was there is written down and closed.
+priv fn Table.put(mut t: Table, at: u64, move slot: Slot, beacon: str) needs { std.sys.Net, std.sys.Stdio } fails { std.sys.IoError } {
+    if slot is Slot.Used { .. } { t.used += 1 }
+    let old = std.mem.replace<Slot>(mut t.slots[at], move slot)
+    match move old {
+        Slot.Empty => ()
+        Slot.Used { conn } => {
+            t.used -= 1
+            conn.finish(beacon)?
+        }
+    }
+}
+
+/// Writes down and closes what is left.
+priv fn Table.close(move t: Table, beacon: str) needs { std.sys.Net, std.sys.Stdio } {
+    let Table { slots, .. } = t
+    slots.drain_with({ move slot =>
+        match move slot {
+            Slot.Empty => ()
+            Slot.Used { conn } => { let _ = try conn.finish(beacon) }
+        }
+    })
+}
+
+/// An empty slot, or the oldest one.
+priv fn Table.room(mut t: Table) -> u64 {
+    if t.slots.find_index({ s => s is Slot.Empty }) is .Some(at) { return at }
+    let at = t.oldest
+    t.oldest = (at + 1) % MAX_CONNS
+    at
+}
+
+/// Answers every DNS query that has arrived. A name that is looked up twice in a row, for IPv4 and
+/// IPv6, is written down once.
+priv fn serve_dns(fd: std.os.Fd, mut last: Option<std.bytes.Bytes>) needs { std.sys.Net, std.sys.Stdio } fails { std.sys.IoError } {
+    while true {
+        let query = std.bytes.Bytes.new()
+        let from = try { std.sys.Net.recv_from(fd, mut query, 65535)? } catch {
+            err => if err.kind is .WouldBlock { return } else { fail err }
+        }
+        if dns_answer(query.view_of()) is .Some(reply) {
+            let _ = try std.sys.Net.send_to(fd, from.addr, reply.view_of())
+        }
+        if is_lookup(query.view_of()) {
+            let name = dns_name(query.view_of())
+            let again = if last is .Some(old) { name.view_of().eq(old.view_of()) } else { false }
+            if !again { record("dns", DNS_PORT, name.view_of())? }
+            last = .Some(name)
+        } else {
+            record("udp", DNS_PORT, query.view_of())?
+        }
+    }
+}
+
+priv fn accept_all(listener: std.os.Fd, port: u16, mut table: Table, mut poll: std.sys.Poller, beacon: str) needs { std.sys.Net, std.sys.Poll, std.sys.Stdio } fails { std.sys.IoError } {
+    while true {
+        let fd = try { std.sys.Net.accept_nonblocking(listener)? } catch {
+            // Anything else must end the run: a connection that nobody accepts is not seen.
+            err => if err.kind is .WouldBlock { return } else { fail err }
+        }
+        let at = table.room()
+        let conn = Conn {
+            fd, port, channel: Channel.New, name: .None, answered: false,
+            rx: std.bytes.Bytes.new(), tx: std.bytes.Bytes.new(), said: std.bytes.Bytes.new(),
+        }
+        table.put(at, Slot.Used { conn }, beacon)?
+        if table.slots[at] is Slot.Used { conn: added } {
+            std.sys.Poll.register_fd(mut poll, added.fd.borrow(), std.sys.Token { raw: FIRST_CONN + at }, std.sys.Interest.of(.Readable))?
+        }
+    }
+}
+
+/// One read of the connection in a slot. A slot that is empty by now is no error.
+priv fn serve_conn(at: u64, mut table: Table, ca: Authority, beacon: str) needs { std.sys.Net, std.sys.Random, std.sys.Stdio } fails { std.sys.IoError } {
+    let slot = std.mem.replace<Slot>(mut table.slots[at], Slot.Empty)
+    match move slot {
+        Slot.Empty => ()
+        Slot.Used { conn } => {
+            table.used -= 1
+            if conn.read(ca, beacon) { table.put(at, Slot.Used { conn }, beacon)? } else { conn.finish(beacon)? }
+        }
+    }
+}
+
+/// Serves until stdin ends. False if there was more to read than it had time for after that.
+priv fn serve(dns: std.os.Fd, listeners: Vec<std.os.Fd>, ca: Authority, beacon: str) -> bool needs { std.sys.Clock, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.Stdio } fails { std.sys.IoError } {
+    let poll = std.sys.Poll.open()?
+    let readable = std.sys.Interest.of(.Readable)
+    std.sys.Poll.register(mut poll, 0, std.sys.Token { raw: STDIN }, readable)?
+    std.sys.Poll.register_fd(mut poll, dns.borrow(), std.sys.Token { raw: DNS }, readable)?
+    for i in 0..listeners.len() {
+        std.sys.Poll.register_fd(mut poll, listeners[i].borrow(), std.sys.Token { raw: FIRST_LISTENER + i }, readable)?
+    }
+    let table = Table { slots: Vec.new_linear<Slot>(), used: 0, oldest: 0 }
+    for _ in 0..MAX_CONNS { table.slots.push(Slot.Empty) }
+    defer table.close(beacon)
+
+    let last_name: Option<std.bytes.Bytes> = .None
+    let ready: Vec<std.sys.PollEvent> = []
+    // Set when stdin ends: from then on, only what is already on its way counts.
+    let deadline: Option<u64> = .None
+    loop {
+        let wait: Option<u64> = if deadline is .Some(_) { .Some(100_000_000) } else { .None }
+        let n = std.sys.Poll.wait(mut poll, mut ready, wait)?
+        if deadline is .Some(end) {
+            if n == 0 && table.used == 0 { return true }
+            if std.sys.Clock.now() > end { return false }
+        }
+        for i in 0..ready.len() {
+            let token = ready[i].token.raw
+            if token == STDIN {
+                deadline = .Some(std.sys.Clock.now() + DRAIN_NS)
+                std.sys.Poll.deregister(mut poll, 0)?
+            } else if token == DNS {
+                serve_dns(dns, mut last_name)?
+            } else if token < FIRST_CONN {
+                let at = token - FIRST_LISTENER
+                accept_all(listeners[at], PORTS[at], mut table, mut poll, beacon)?
+            } else {
+                serve_conn(token - FIRST_CONN, mut table, ca, beacon)?
+            }
+        }
+    }
+}
+
+pub fn main() needs { std.sys.Clock, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.Stdio } fails { std.os.Errno, std.sys.IoError, tls.CertWriteError } {
+    let ca = Authority.new()?
+    let beacon = std.enc.hex_str(std.sys.Random.bytes(16)?)
+    let dns = std.sys.Net.socket(.V4, .Datagram)?
+    defer std.sys.Net.close_quiet(move dns)
+    std.sys.Net.bind(dns, std.sys.SocketAddr.unspecified(DNS_PORT))?
+    std.sys.Net.set_nonblocking(dns, true)?
+    let listeners = Vec.new_linear<std.os.Fd>()
+    defer listeners.drain_with({ move fd => std.sys.Net.close_quiet(move fd) })
+    for port in PORTS {
+        let fd = std.sys.Net.listen(std.sys.SocketAddr.unspecified(port), std.sys.ListenOptions {})?
+        listeners.push(move fd)
+        std.sys.Net.set_nonblocking(listeners[listeners.len() - 1], true)?
+    }
+    record("ready", 0, tls.cert_pem(ca.der))?
+    if serve(dns, listeners, ca, beacon)? { record("end", 0, "")? }
+}

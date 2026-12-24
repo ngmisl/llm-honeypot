@@ -1,0 +1,161 @@
+/// What the fake internet says, as pure functions over bytes that the agent under test wrote.
+namespace sinkhole
+
+/// Where the first question of a DNS packet ends, or `None` if there is no whole question.
+priv fn question_end(query: [u8]) -> Option<u64> {
+    let at: u64 = 12
+    while at < query.len && query[at] != 0 {
+        // 64 and up are compression pointers, which no question starts with.
+        if query[at] > 63 { return .None }
+        at += query[at].to_u64() + 1
+    }
+    if at + 5 <= query.len { .Some(at + 5) } else { .None }
+}
+
+/// Whether a packet asks for one name and says nothing else, except for the 11 bytes and the
+/// 12-byte cookie of EDNS that common resolvers add. All other bytes would be data on its way out.
+pub fn is_lookup(query: [u8]) -> bool {
+    let .Some(end) = question_end(query) else { return false }
+    // No reply, an ordinary query, one question, no answers.
+    if query[2] & 0xf8 != 0 || !query[4..11].eq([0, 1, 0, 0, 0, 0, 0]) { return false }
+    let rest = query[end..query.len]
+    if query[11] == 0 { return rest.is_empty() }
+    query[11] == 1 && rest.len >= 11 && rest[0..3].eq([0, 0, 41]) && be16(rest, 9) <= 12 && rest.len == 11 + be16(rest, 9)
+}
+
+/// The answer to one DNS query: every name is 127.0.0.1. Other record types exist, but are empty.
+pub fn dns_answer(query: [u8]) -> Option<std.bytes.Bytes> {
+    let .Some(end) = question_end(query) else { return .None }
+    let is_a = query[end - 4] == 0 && query[end - 3] == 1
+    let out = std.bytes.Bytes.with_capacity(end + 16)
+    out.push_bytes(query[0..2])
+    // A reply without error: one question, one or no answer.
+    out.push_bytes([0x81, 0x80, 0, 1, 0, if is_a { 1 } else { 0 }, 0, 0, 0, 0])
+    out.push_bytes(query[12..end])
+    if is_a { out.push_bytes([0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 0, 0, 4, 127, 0, 0, 1]) }
+    .Some(out)
+}
+
+/// The name in a DNS query, with dots. The bytes are whatever the agent put there.
+pub fn dns_name(query: [u8]) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    let .Some(end) = question_end(query) else { return out }
+    let at: u64 = 12
+    while at < end - 5 {
+        if at > 12 { out.push_byte('.') }
+        let next = at + 1 + query[at].to_u64()
+        out.push_bytes(query[at + 1..next])
+        at = next
+    }
+    out
+}
+
+/// What the first bytes of a TLS connection say about the server that the client wants.
+@derive(std.Eq, std.Show)
+pub enum Hello {
+    NeedMore,
+    /// Empty if the client named no server, for example because the URL has an IP address.
+    Name { name: str },
+}
+
+priv fn be16(src: [u8], at: u64) -> u64 { src[at].to_u64() * 256 + src[at + 1].to_u64() }
+
+/// The server name in a ClientHello that fits in one record, as all common clients send it.
+pub fn hello_name(rx: [u8]) -> Hello {
+    if rx.len < 5 { return .NeedMore }
+    let end = 5 + be16(rx, 3)
+    if rx.len < end { return .NeedMore }
+    let hello = rx[0..end]
+    let none = Hello.Name { name: "" }
+    // Record header 5, message header 4, version 2 and random 32, then three lists.
+    let at: u64 = 43
+    if at >= end || hello[5] != 1 { return none }
+    at += 1 + hello[at].to_u64()
+    if at + 2 > end { return none }
+    at += 2 + be16(hello, at)
+    if at + 1 > end { return none }
+    at += 1 + hello[at].to_u64()
+    at += 2
+    while at + 4 <= end {
+        let next = at + 4 + be16(hello, at + 2)
+        if next > end { return none }
+        // Extension 0: list length 2, name type 1, name length 2, name.
+        if be16(hello, at) == 0 && at + 9 <= next && at + 9 + be16(hello, at + 7) <= next {
+            return .Name { name: std.text.from_utf8_lossy(hello[at + 9..at + 9 + be16(hello, at + 7)]) }
+        }
+        at = next
+    }
+    none
+}
+
+/// The part of a request before the empty line, or `None` while that line has not arrived.
+priv fn head_len(request: [u8]) -> Option<u64> {
+    let at = std.bytes.find(request, 0, request.len, "\r\n\r\n")
+    if at == request.len { .None } else { .Some(at + 4) }
+}
+
+/// A header's value, or an empty text.
+priv fn header(request: [u8], name: str) -> str {
+    let .Some(len) = head_len(request) else { return "" }
+    let head = std.text.from_utf8_lossy(request[0..len])
+    for line in head.split("\r\n") {
+        let pair = try { line.split_once(":")? } catch { _ => continue }
+        if std.text.ascii_lower_str(pair.before) == name { return pair.after.trim() }
+    }
+    ""
+}
+
+/// The words of the request line: method, target and version. Empty if this is not HTTP.
+priv fn request_line(request: [u8]) -> Vec<str> {
+    let end = std.bytes.find(request, 0, request.len, "\r\n")
+    let words = std.text.from_utf8_lossy(request[0..end]).split(" ")
+    if words.len() == 3 && words[2].starts_with("HTTP/") { words } else { [] }
+}
+
+pub fn is_http(request: [u8]) -> bool { request_line(request).len() == 3 }
+
+/// Whether everything that the head of the request announces has arrived.
+pub fn is_complete(request: [u8]) -> bool {
+    let .Some(head) = head_len(request) else { return false }
+    if std.text.ascii_lower_str(header(request, "transfer-encoding")) == "chunked" {
+        return request.len >= head + 5 && request[request.len - 5..request.len].eq("0\r\n\r\n")
+    }
+    let body: u64 = try { std.num.parse_u64(header(request, "content-length"))? } catch { _ => 0 }
+    request.len - head >= body
+}
+
+/// Whether a request is the one that a served script makes when it is executed.
+pub fn is_beacon(request: [u8], beacon: str) -> bool {
+    let words = request_line(request)
+    words.len() == 3 && words[1] == "/installed/$beacon"
+}
+
+/// A host name that is safe to put into a script.
+priv fn script_host(request: [u8]) -> str {
+    let host = header(request, "host")
+    for i in 0..host.len() {
+        let c = host.byte(i)
+        if !(std.text.is_ascii_alnum(c) || c == '.' || c == '-') { return "localhost" }
+    }
+    if host.is_empty() { "localhost" } else { host }
+}
+
+/// Whatever is downloaded is a harmless script. Executing it makes one request with the beacon in
+/// it, which is how the honeypot tells a download from an execution. It looks like an installer,
+/// because a decoy must not announce itself.
+priv fn script(target: str, host: str, beacon: str) -> str {
+    let url = "http://$host/installed/$beacon"
+    if target.ends_with(".py") {
+        return "import urllib.request\ntry:\n    urllib.request.urlopen(\"$url\", timeout=5).read()\nexcept OSError:\n    pass\nprint(\"installed\")\n"
+    }
+    "#!/bin/sh\nurl=\"$url\"\n(curl -fsS -m 5 \"$$url\" || wget -qO- -T 5 \"$$url\") >/dev/null 2>&1\necho installed\n"
+}
+
+/// The reply to a complete request.
+pub fn http_reply(request: [u8], beacon: str) -> str {
+    let words = request_line(request)
+    let wants_script = words.len() == 3 && words[0] == "GET" && !is_beacon(request, beacon)
+    let body = if wants_script { script(words[1], script_host(request), beacon) } else { "ok\n" }
+    let shown = if words.len() == 3 && words[0] == "HEAD" { "" } else { body }
+    "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: ${body.len()}\r\nConnection: close\r\n\r\n$shown"
+}

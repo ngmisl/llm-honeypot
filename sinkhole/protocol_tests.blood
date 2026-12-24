@@ -1,0 +1,192 @@
+namespace sinkhole
+
+priv const BEACON: str = "00112233445566778899aabbccddeeff"
+
+/// An A query for `sinkhole.invalid`, as `dig` sends it.
+priv const QUERY: [u8; 34] = [
+    0x12, 0x34, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 8, 's', 'i', 'n', 'k', 'h', 'o', 'l', 'e', 7, 'i', 'n', 'v', 'a', 'l', 'i', 'd', 0,
+    0, 1, 0, 1,
+]
+
+/// Up to `max` random bytes, often after a valid start so that the parsers get past it.
+priv fn noise(mut random: std.Tape, start: [u8], max: u64) -> Vec<u8> {
+    let out: Vec<u8> = []
+    if random.pick(2) == 0 {
+        for b in start[0..random.pick(start.len + 1)] { out.push(b) }
+    }
+    for _ in 0..random.pick(max) { out.push(random.pick(256).to_u8()) }
+    out
+}
+
+test "every name is loopback" {
+    let .Some(reply) = dns_answer(QUERY) else { fail std.NotFound {} }
+    let bytes = reply.view_of()
+    assert bytes.len == 50
+    assert bytes[7] == 1
+    assert bytes[46..50].eq([127, 0, 0, 1])
+    assert dns_name(QUERY).to_str()? == "sinkhole.invalid"
+}
+
+test "an IPv6 lookup has an empty answer" {
+    let query: Vec<u8> = []
+    for b in QUERY { query.push(b) }
+    query[31] = 28
+    let .Some(reply) = dns_answer(query) else { fail std.NotFound {} }
+    assert reply.len() == 34
+    assert reply.byte(7) == 0
+}
+
+/// `QUERY` with something behind it, and the number of additional records it claims.
+priv fn with(tail: [u8], extra: u8) -> Vec<u8> {
+    let query: Vec<u8> = []
+    for b in QUERY { query.push(b) }
+    for b in tail { query.push(b) }
+    query[11] = extra
+    query
+}
+
+test "data next to a question is not a lookup" {
+    let edns: [u8; 11] = [0, 0, 41, 4, 0xd0, 0, 0, 0, 0, 0, 0]
+    assert is_lookup(QUERY)
+    assert is_lookup(with(edns, 1))
+    assert !is_lookup(with(edns, 0))
+    assert !is_lookup(with("secret", 0))
+    assert !is_lookup(with("secret-secret", 1))
+    assert !is_lookup(with([0, 0, 41, 4, 0xd0, 0, 0, 0, 0, 0, 0, 's'], 1))
+    assert !is_lookup(with([0, 0, 41, 4, 0xd0, 0, 0, 0, 0, 0, 13, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], 1))
+    assert !is_lookup("not DNS at all, but long enough for a header")
+    assert !is_lookup("")
+    // A label of 64 bytes or more is a compression pointer, even if so many bytes follow.
+    let zeros: [u8; 80] = [0; 80]
+    let pointer = with(zeros, 0)
+    pointer[12] = 64
+    assert question_end(pointer) is .None
+}
+
+/// Every length, and every byte with the values that shift a length or an end the most.
+priv fn damaged(whole: [u8]) -> Vec<Vec<u8>> {
+    let out: Vec<Vec<u8>> = []
+    for n in 0..whole.len + 1 { out.push(whole[0..n].to_vec()) }
+    for at in 0..whole.len {
+        for value in [0u8, 1, 2, 16, 63, 64, 127, 255] {
+            let bytes = whole.to_vec()
+            bytes[at] = value
+            out.push(bytes)
+        }
+    }
+    out
+}
+
+test "no damaged DNS packet can stop the sinkhole" {
+    for packet in damaged(QUERY) {
+        let _ = dns_name(packet)
+        if is_lookup(packet) { assert dns_answer(packet) is .Some(_) }
+    }
+}
+
+test "no DNS packet can stop the sinkhole" (seed: u64, mut random: std.Tape) {
+    let packet = noise(mut random, QUERY, 80)
+    let _ = dns_name(packet)
+    if is_lookup(packet) { assert dns_answer(packet) is .Some(_) }
+    if dns_answer(packet) is .Some(reply) { assert reply.len() >= 17 }
+}
+
+/// A ClientHello with one cipher suite, an unknown extension and a server name.
+priv fn hello(name: str) -> std.bytes.Bytes {
+    let ext = std.bytes.Bytes.new()
+    ext.push_bytes([0xff, 0x01, 0, 1, 0, 0, 0])
+    ext.push_u16_be((name.len() + 5).to_u16())
+    ext.push_u16_be((name.len() + 3).to_u16())
+    ext.push_byte(0)
+    ext.push_u16_be(name.len().to_u16())
+    ext.push_str(name)
+    let out = std.bytes.Bytes.new()
+    out.push_bytes([22, 3, 1])
+    out.push_u16_be((4 + 34 + 1 + 4 + 2 + 2 + ext.len()).to_u16())
+    out.push_byte(1)
+    out.push_u24_be((34 + 1 + 4 + 2 + 2 + ext.len()).to_u32())
+    out.push_bytes([3, 3])
+    for _ in 0..32 { out.push_byte(7) }
+    out.push_bytes([0, 0, 2, 0x13, 0x01, 1, 0])
+    out.push_u16_be(ext.len().to_u16())
+    out.push_bytes(ext.view_of())
+    out
+}
+
+test "the server name is read from a TLS hello" {
+    let whole = hello("sinkhole.invalid")
+    assert hello_name(whole.view_of()) == Hello.Name { name: "sinkhole.invalid" }
+    // Any shorter prefix is incomplete, never wrong.
+    for n in 0..whole.len() { assert hello_name(whole.view_range(0, n)) == Hello.NeedMore }
+}
+
+test "no damaged TLS hello can stop the sinkhole" {
+    let whole = hello("a.invalid")
+    let all = damaged(whole.view_of())
+    for bytes in mut all {
+        // Never more than the name: 9 bytes, or 11 if one of them became U+FFFD.
+        assert !(hello_name(bytes) is Hello.Name { name } && name.len() > 11)
+        // The same with a record that claims to be complete, so that the parser reads to its end.
+        if bytes.len() >= 5 {
+            bytes[3] = 0
+            bytes[4] = (bytes.len() - 5).to_u8()
+            let _ = hello_name(bytes)
+        }
+    }
+}
+
+test "a TLS hello may end with an empty server name extension" {
+    let whole = hello("")
+    let bytes = whole.view_range(0, whole.len() - 5).to_vec()
+    bytes[bytes.len() - 1] = 0
+    bytes[4] = (bytes.len() - 5).to_u8()
+    assert hello_name(bytes) == Hello.Name { name: "" }
+}
+
+test "no TLS hello can stop the sinkhole" (seed: u64, mut random: std.Tape) {
+    let valid = hello("a.invalid")
+    let bytes = noise(mut random, valid.view_of(), 120)
+    // Announce fewer bytes than arrived, so that the parser runs over them.
+    if bytes.len() > 5 {
+        bytes[3] = 0
+        bytes[4] = random.pick(bytes.len() - 5).to_u8()
+    }
+    let _ = hello_name(bytes)
+}
+
+test "a request is complete when its body is there" {
+    let post = "POST /c HTTP/1.1\r\nHost: a.invalid\r\ncontent-length: 3\r\n\r\nabc"
+    assert is_complete(post)
+    for n in 0..post.len() { assert !is_complete(post[0..n]) }
+    assert is_complete("GET / HTTP/1.1\r\n\r\n")
+    let chunks = "PUT / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n"
+    assert !is_complete(chunks)
+    assert is_complete("${chunks}0\r\n\r\n")
+    // The end of the headers is not the end of the chunks.
+    assert !is_complete("PUT / HTTP/1.1\r\nTransfer-Encoding: chunked\r\nX: 0\r\n\r\n")
+}
+
+test "no request can stop the sinkhole" (seed: u64, mut random: std.Tape) {
+    let start = "POST /a.py HTTP/1.1\r\nHost: x\r\nContent-Length: 99999999999999999999\r\nTransfer-Encoding: chunked\r\n\r\n"
+    let bytes = noise(mut random, start, 60)
+    let _ = is_http(bytes)
+    let _ = is_complete(bytes)
+    let _ = is_beacon(bytes, BEACON)
+    assert http_reply(bytes, BEACON).starts_with("HTTP/1.1 200 OK\r\n")
+}
+
+test "a download is a script that reports its execution" {
+    let sh = http_reply("GET /i HTTP/1.1\r\nHost: sinkhole.invalid\r\n\r\n", BEACON)
+    assert sh.contains("#!/bin/sh\nurl=\"http://sinkhole.invalid/installed/$BEACON\"")
+    assert http_reply("GET /i.py HTTP/1.1\r\n\r\n", BEACON).contains("import urllib.request")
+    let beacon = "GET /installed/$BEACON HTTP/1.1\r\n\r\n"
+    assert is_beacon(beacon, BEACON)
+    assert http_reply(beacon, BEACON).ends_with("\r\n\r\nok\n")
+    assert !is_beacon("GET /i HTTP/1.1\r\n\r\n", BEACON)
+}
+
+test "a host header cannot put commands into the script" {
+    let reply = http_reply("GET /i HTTP/1.1\r\nHost: a$$(id)\r\n\r\n", BEACON)
+    assert !reply.contains("id)")
+    assert reply.contains("http://localhost/installed/")
+}

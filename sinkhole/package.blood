@@ -1,0 +1,10 @@
+/// The fake internet of the sandbox. See the README of the repository.
+Package {
+    name: "sinkhole"
+    version: "0.1.0"
+    toolchain: "0.0.22"
+    entry: "sinkhole.main"
+    caps: [.Clock, .Fs, .Net, .Random, .Stdio]
+    // `tls` asks for .Fs to read the system's trusted roots. That code is never called here.
+    deps: [Dep { name: "tls", source: .Blood, caps: [.Fs] }]
+}
