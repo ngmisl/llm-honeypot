@@ -9,11 +9,25 @@ jobs:
   test:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
+    env:
+      BLOOD_VERSION: 0.0.22
+      BLOOD_SHA256: f2189452575967f00d754e8a9c67dc6a915f9d8e8110b65514dcf52547e20b7b
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y bubblewrap shellcheck
+      - run: sudo apt-get update && sudo apt-get install -y bubblewrap clang iproute2 shellcheck
+      - name: Install Blood
+        run: |
+          tar="$RUNNER_TEMP/blood.tar.gz"
+          curl -fsSL --retry 3 -o "$tar" "https://github.com/anomalyco/blood/releases/download/v$BLOOD_VERSION/blood-$BLOOD_VERSION-linux-x86_64.tar.gz"
+          echo "$BLOOD_SHA256  $tar" | sha256sum --check
+          mkdir "$RUNNER_TEMP/blood"
+          tar -xzf "$tar" -C "$RUNNER_TEMP/blood"
+          echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
+      # The version of the TLS package is pinned by its hash in package.lock.
+      - run: blood pkg fetch && blood check && blood test
+        working-directory: sinkhole
       # Ubuntu blocks the unprivileged user namespaces bubblewrap needs.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: cargo fmt --check
