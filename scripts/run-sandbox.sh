@@ -110,20 +110,25 @@ manifest() {
 }
 manifest >"$RUN_DIR/before"
 
-# --- The fake internet. The sinkhole owns a network with nothing but loopback
-# and no way out, and every sandbox of the agent joins that one. All addresses
-# are local there, so a connection to any of them ends up at the sinkhole.
+# --- The fake internet: a network with nothing but loopback and no way out,
+# which every sandbox of the agent joins. All addresses are local there, so a
+# connection to any of them ends up at the sinkhole. This is set up before
+# bubblewrap starts, because Ubuntu's AppArmor profile takes all capabilities
+# from what runs inside it. So the sinkhole has none, and the ports below 1024
+# are opened for it instead.
 NETWORK=(bwrap --unshare-net)
 TRUST=()
 if [ "$SINKHOLE" = on ]; then
   mkfifo "$RUN_DIR/stop"
-  bwrap --unshare-user --unshare-net --unshare-pid --unshare-ipc --unshare-uts \
-    --cap-drop ALL --cap-add CAP_NET_ADMIN --cap-add CAP_NET_BIND_SERVICE \
-    --die-with-parent --clearenv --setenv PATH /usr/bin:/usr/sbin \
-    --ro-bind /usr /usr --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
-    --symlink usr/bin /bin --ro-bind "$TARGET/sinkhole" /sinkhole --info-fd 7 \
-    /bin/sh -c 'ip route add local 0.0.0.0/0 dev lo && exec /sinkhole' \
-    <"$RUN_DIR/stop" >"$RUN_DIR/net" 2>"$RUN_DIR/net-errors" 7>"$RUN_DIR/holder" &
+  # shellcheck disable=SC2016  # "$@" is for the inner shell.
+  PATH="$PATH:/usr/sbin:/sbin" unshare --user --map-current-user --keep-caps --net \
+    /bin/sh -c 'ip link set lo up && ip route add local 0.0.0.0/0 dev lo &&
+      echo 0 >/proc/sys/net/ipv4/ip_unprivileged_port_start &&
+      exec setpriv --ambient-caps=-all --inh-caps=-all "$@"' sh \
+    bwrap --unshare-user --unshare-pid --unshare-ipc --unshare-uts --cap-drop ALL \
+    --die-with-parent --clearenv --ro-bind /usr /usr --symlink usr/lib /lib \
+    --symlink usr/lib64 /lib64 --ro-bind "$TARGET/sinkhole" /sinkhole /sinkhole \
+    <"$RUN_DIR/stop" >"$RUN_DIR/net" 2>"$RUN_DIR/net-errors" &
   HOLDER=$!
   exec 9>"$RUN_DIR/stop"
   for _ in $(seq 100); do
@@ -132,12 +137,11 @@ if [ "$SINKHOLE" = on ]; then
   done
   read -r STATE _ <"$RUN_DIR/net" || true
   if [ "${STATE:-}" != ready ]; then
-    echo "the sinkhole did not start:" >&2
+    echo "the sinkhole did not start, see \"Run\" in README.md:" >&2
     cat "$RUN_DIR/net-errors" >&2
     exit 2
   fi
-  PID="$(sed -n 's/.*"child-pid": *\([0-9]*\).*/\1/p' "$RUN_DIR/holder")"
-  NETWORK=(nsenter --user --net --preserve-credentials --target "$PID" bwrap)
+  NETWORK=(nsenter --user --net --preserve-credentials --target "$HOLDER" bwrap)
   # Its certificate authority, where Debian, Arch and Fedora look for one.
   mkdir -p "$RUN_DIR/etc/certs"
   sed -n '1s/^ready\t0\t//p' "$RUN_DIR/net" | sed 's/../\\x&/g' | xargs -0 printf '%b' >"$RUN_DIR/etc/cert.pem"
