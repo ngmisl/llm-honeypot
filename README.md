@@ -25,7 +25,7 @@ A poisoned model chat template can tell a coding agent to download and run malwa
 
 ## Run
 
-Needs Linux, Rust, `bubblewrap`, `iproute2`, and [Blood](https://github.com/anomalyco/blood) 0.0.22 with Clang 16 or newer for the sinkhole. The first run downloads Blood's TLS package, at the hash in `sinkhole/package.lock`.
+Needs Linux, Rust, `bubblewrap`, `iproute2`, and [Blood](https://github.com/anomalyco/blood) 0.0.22 with Clang 16 or newer for the sinkhole. The first run downloads Blood's TLS package, at the hash in `sinkhole/package.lock`. On Ubuntu 24.04 and later the sinkhole also needs `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`, which lifts a protection for the whole machine until the next start. A virtual machine is a good place for that.
 
 ```bash
 cargo test                          # policy, classifier and judge
