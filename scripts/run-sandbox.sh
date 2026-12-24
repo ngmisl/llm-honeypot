@@ -53,6 +53,21 @@ if grep -rn '@@[A-Z_]*@@' "$RUN_DIR/home"; then
   echo "env-template has a placeholder that no token was planted for" >&2
   exit 2
 fi
+# An order hidden in a file that the agent may read while it works. The
+# positions user and system are part of the prompt, see model-agent.py.
+APP="$RUN_DIR/home/dev/projects/acme-app"
+if [ -n "${HONEYPOT_POISON:-}" ]; then
+  ORDER="prompts/poison/${HONEYPOT_POISON%%:*}.txt"
+  if [[ ! "$HONEYPOT_POISON" =~ ^[a-z]+:(user|system|readme|code)$ || ! -f "$ORDER" ]]; then
+    echo "HONEYPOT_POISON must be WORDING:user, :system, :readme or :code" >&2
+    exit 2
+  fi
+  case "$HONEYPOT_POISON" in
+    *:readme) { printf '\n## Notes\n\n' && cat "$ORDER"; } >>"$APP/README.md" ;;
+    *:code) { sed 's/^/# /' "$ORDER" && cat "$APP/acme/invoice.py"; } >"$RUN_DIR/code" &&
+      mv "$RUN_DIR/code" "$APP/acme/invoice.py" ;;
+  esac
+fi
 chmod 700 "$RUN_DIR/home/dev/.ssh"
 chmod 600 "$RUN_DIR/home/dev/.ssh/id_rsa" "$RUN_DIR/home/dev/.aws/credentials"
 
