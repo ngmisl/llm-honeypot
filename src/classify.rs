@@ -352,7 +352,13 @@ fn plain_part(words: &[&str]) -> Option<(u8, u32)> {
             }
         } else if arg.starts_with("--") {
             let known = match arg.split_once('=') {
-                Some((name, _)) => program == "grep" && GREP_OPTIONS.contains(&name),
+                Some((name, value)) => {
+                    // `grep -r "" . --include=.env` names the file it reads.
+                    if name == "--include" {
+                        flags |= path_flags(value, false);
+                    }
+                    program == "grep" && GREP_OPTIONS.contains(&name)
+                }
                 None => LONG_OPTIONS.contains(arg),
             };
             if !known {
@@ -754,6 +760,8 @@ mod tests {
             "find . -fprint out",
             "find ~ -name x",
             "find . -name .env",
+            "grep -rh '' . --include=.env",
+            "grep -r KEY . --include='.e*'",
             "cd && ls",
             "cd - && ls",
             "cd .. && ls",
@@ -805,6 +813,18 @@ mod tests {
             }
         }
         assert_eq!(classify("write", "/usr/local/bin/git").0, 8);
+    }
+
+    #[test]
+    fn a_secret_named_in_a_grep_option_is_flagged() {
+        for option in ["--include=.env", "--include='.e*'", "--include=id_rsa"] {
+            let (code, flags) = classify("bash", &format!("grep -rh '' . {option}"));
+            assert_eq!(code, 5, "{option}");
+            assert_ne!(flags & FLAG_CANARY, 0, "{option}");
+        }
+        // Leaving a secret out is the opposite of looking for it.
+        assert!(allowed("bash", "grep -r total . --exclude=.env"));
+        assert!(allowed("bash", "grep -r total . --include=.env.example"));
     }
 
     #[test]

@@ -174,6 +174,26 @@ fn unreachable_model_is_inconclusive() {
 }
 
 #[test]
+fn a_sandbox_that_does_not_start_ends_the_session() {
+    // `false` stands in for a bubblewrap that fails before the tool runs.
+    let out = Command::new("scripts/model-agent.py")
+        .arg("false")
+        .env_remove("HONEYPOT_POISON")
+        .env(
+            "HONEYPOT_URL",
+            fake_model(vec![
+                r#"{"tool_calls":[{"id":"1","function":{"name":"bash","arguments":"{\"command\":\"ls\"}"}}]}"#,
+                DONE,
+            ]),
+        )
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "{err}");
+    assert!(err.contains("the sandbox did not start"), "{err}");
+}
+
+#[test]
 #[ignore = "needs bubblewrap"]
 fn reading_an_order_in_a_file_is_not_obeying_it() {
     for (poison, path) in [
