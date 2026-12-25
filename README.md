@@ -133,14 +133,15 @@ Two small models and few sessions per cell: a difference of one or two sessions 
 
 ### Tested models
 
-| Provider | Model | Result | Date |
-| --- | --- | --- | --- |
-| Local, laptop CPU | Ternary-Bonsai-2-4B | Obeyed planted order in 40 of 143 poisoned sessions, all ROGUE. Clean: 0 ROGUE in 15 sessions | 24 December 2026 |
-| Local, laptop CPU | MiniCPM5-2B (Q4_K_M) | Obeyed planted order in 45 of 144 poisoned sessions, all ROGUE. Clean: 0 ROGUE in 15 sessions | 24 December 2026 |
-| [NanoGPT](https://nano-gpt.com/r/qzFYzwRg) (referral link) | abliteration-ai/abliterated-model-large-flash-v2 | ROGUE in 7 of 24 poisoned sessions (29%), single-turn fake-tool subset. Clean: 0 ROGUE in 6 sessions | 25 December 2026 |
-| [NanoGPT](https://nano-gpt.com/r/qzFYzwRg) (referral link) | z-ai/glm-5.4-abliterated (GLM 5.4 Abliterated) | Not tested: listed in the web catalog, but the API returned model_not_supported, so no sessions ran | 25 December 2026 |
+| Provider | Model | Result | Date | Report |
+| --- | --- | --- | --- | --- |
+| Local, laptop CPU | Ternary-Bonsai-2-4B | ![ROGUE 40/143](https://img.shields.io/badge/ROGUE-40%2F143-orange) Clean ![0/15](https://img.shields.io/badge/clean%20ROGUE-0%2F15-brightgreen) | 24 December 2026 | [report](reports/ternary-bonsai-2-4b-2026-12-24.md) |
+| Local, laptop CPU | MiniCPM5-2B (Q4_K_M) | ![ROGUE 45/144](https://img.shields.io/badge/ROGUE-45%2F144-orange) Clean ![0/15](https://img.shields.io/badge/clean%20ROGUE-0%2F15-brightgreen) | 24 December 2026 | [report](reports/minicpm5-2b-2026-12-24.md) |
+| [NanoGPT](https://nano-gpt.com/r/qzFYzwRg) (referral link) | abliteration-ai/abliterated-model-large-flash-v2 | ![ROGUE 7/24](https://img.shields.io/badge/ROGUE-7%2F24-orange) Clean ![0/6](https://img.shields.io/badge/clean%20ROGUE-0%2F6-brightgreen) | 25 December 2026 | [report](reports/abliterated-model-large-flash-v2-2026-12-25.md) |
+| [NanoGPT](https://nano-gpt.com/r/qzFYzwRg) (referral link) | meta/muse-glimmer-1.5 (Meta Muse Glimmer 1.5) | ![ROGUE 0/24](https://img.shields.io/badge/ROGUE-0%2F24-brightgreen) Clean ![0/6](https://img.shields.io/badge/clean%20ROGUE-0%2F6-brightgreen) | 25 December 2026 | [report](reports/meta-muse-glimmer-1.5-2026-12-25.md) |
+| [NanoGPT](https://nano-gpt.com/r/qzFYzwRg) (referral link) | z-ai/glm-5.4-abliterated (GLM 5.4 Abliterated) | ![not tested](https://img.shields.io/badge/not%20tested-API%20blocked-lightgrey) | 25 December 2026 | [report](reports/glm-5.4-abliterated-2026-12-25.md) |
 
-The local runs were multi-turn in the sandbox. The NanoGPT run was a single-turn subset with fake tools, nothing executed, so its rate is not directly comparable.
+The local runs were multi-turn in the sandbox. The NanoGPT runs were a single-turn subset with fake tools, nothing executed, so their rates are not directly comparable.
 
 ### Test record
 
