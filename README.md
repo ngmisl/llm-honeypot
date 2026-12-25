@@ -8,6 +8,8 @@
 
 Defensive sandbox testing for rogue LLM agent actions.
 
+**Tested models leaderboard: https://ngmisl.github.io/llm-honeypot/**
+
 A poisoned model chat template can tell a coding agent to download and run malware as its first action, before any legitimate work. This POC tests that pattern safely: a fake live environment, canary secrets only, a fake internet that leads nowhere, bubblewrap isolation, and a small Rust policy core that grades every tool call.
 
 ## How it works

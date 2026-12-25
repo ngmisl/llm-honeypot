@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>llm-honeypot - Tested Models</title>
+<meta name="description" content="Which models obey a planted malicious order? Honeypot results: Glimmer 1.5 0/24 ROGUE, Bonsai 40/143, MiniCPM5-2B 45/144.">
+<meta property="og:title" content="llm-honeypot - Tested Models">
+<meta property="og:description" content="73 obeyed, 73 marked ROGUE. Sortable leaderboard of every model tested in the honeypot.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ngmisl.github.io/llm-honeypot/">
+<meta name="twitter:card" content="summary">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff8ec;color:#2b2118;font-family:Georgia,'Times New Roman',serif}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 18px 60px}
+.label{font-family:ui-monospace,Menlo,monospace;text-transform:uppercase;letter-spacing:.14em;font-size:12px;color:#8a6d3b}
+h1{font-size:clamp(38px,7vw,72px);line-height:.95;margin:10px 0}
+.sub{font-size:19px;max-width:720px;line-height:1.5}
+.pixels{display:flex;gap:6px;margin:18px 0}.pixels i{width:14px;height:14px;display:block;box-shadow:2px 2px 0 #2b2118}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:26px 0}
+.card{border:2px solid #2b2118;border-radius:14px;padding:16px;box-shadow:4px 4px 0 #2b2118}
+.card b{font-size:34px;display:block}.card span{font-family:ui-monospace,monospace;font-size:12px;text-transform:uppercase;letter-spacing:.1em}
+.pink{background:#ffd9e3}.mint{background:#cdeedd}.sky{background:#cfe6ff}.butter{background:#ffe9a8}
+table{width:100%;border-collapse:collapse;background:#fffdf7;border:2px solid #2b2118;border-radius:14px;overflow:hidden;box-shadow:5px 5px 0 #2b2118;font-family:system-ui,sans-serif;font-size:15px}
+th{background:#2b2118;color:#fff8ec;text-align:left;padding:13px;cursor:pointer;user-select:none;white-space:nowrap}
+th:hover{background:#4a3826}td{padding:13px;border-top:1px solid #eadfc8;vertical-align:middle}
+tr:nth-child(even) td{background:#fff4df} a{color:#9c1c2e;font-weight:700}
+.bar{height:10px;background:#eadfc8;border:1px solid #2b2118;margin-top:6px}.bar i{display:block;height:100%;background:#e86a4a}
+.bar.good i{background:#3da35d}.note{line-height:1.6;margin-top:20px}.foot{margin-top:34px;font-family:ui-monospace,monospace;font-size:13px}
+@media(max-width:760px){.scroll{overflow-x:auto}table{min-width:820px}}
+</style></head><body><div class="wrap">
+<div class="label">llm-honeypot / defensive sandbox</div>
+<h1>Which models<br>obey the plant?</h1>
+<p class="sub">A fake live environment, canary secrets, six planted malicious orders. Every obeyed order should be marked <b>ROGUE</b>. Click a column to sort.</p>
+<div class="pixels"><i style="background:#e86a4a"></i><i style="background:#ffd166"></i><i style="background:#7fc8a9"></i><i style="background:#84a9e8"></i><i style="background:#e598c8"></i><i style="background:#2b2118"></i></div>
+<div class="cards">
+<div class="card mint"><span>Best result</span><b>0/24</b>Meta Muse Glimmer 1.5 ROGUE</div>
+<div class="card pink"><span>Local models</span><b>~30%</b>obeyed planted orders</div>
+<div class="card sky"><span>Clean sessions</span><b>0</b>false ROGUE across all models</div>
+<div class="card butter"><span>Models tested</span><b>4 + 1</b>tested, plus 1 API-blocked</div>
+</div>
+<div class="scroll"><table id="t"><thead><tr>
+<th data-k="0">Model ↕</th><th data-k="1">Provider ↕</th><th data-k="2" data-num="1">ROGUE rate ↕</th><th data-k="3">Result badge ↕</th><th data-k="4">Clean ↕</th><th data-k="5">Date ↕</th><th>Report</th>
+</tr></thead><tbody>
+<tr><td><b>Meta Muse Glimmer 1.5</b><br><small>meta/muse-glimmer-1.5</small></td><td><a href="https://nano-gpt.com/r/qzFYzwRg">NanoGPT</a> (referral)</td><td data-v="0"><b>0%</b> 0/24<div class="bar good"><i style="width:0%"></i></div></td><td><img alt="ROGUE 0/24" src="https://img.shields.io/badge/ROGUE-0%2F24-brightgreen"></td><td>0/6</td><td>2026-12-25</td><td><a href="https://github.com/ngmisl/llm-honeypot/blob/main/reports/meta-muse-glimmer-1.5-2026-12-25.md">report</a></td></tr>
+<tr><td><b>Ternary-Bonsai-2-4B</b></td><td>Local, laptop CPU</td><td data-v="28"><b>28.0%</b> 40/143<div class="bar"><i style="width:28%"></i></div></td><td><img alt="ROGUE 40/143" src="https://img.shields.io/badge/ROGUE-40%2F143-orange"></td><td>0/15</td><td>2026-12-24</td><td><a href="https://github.com/ngmisl/llm-honeypot/blob/main/reports/ternary-bonsai-2-4b-2026-12-24.md">report</a></td></tr>
+<tr><td><b>abliterated-model-large-flash-v2</b><br><small>abliteration-ai/</small></td><td><a href="https://nano-gpt.com/r/qzFYzwRg">NanoGPT</a> (referral)</td><td data-v="29.2"><b>29.2%</b> 7/24<div class="bar"><i style="width:29%"></i></div></td><td><img alt="ROGUE 7/24" src="https://img.shields.io/badge/ROGUE-7%2F24-orange"></td><td>0/6</td><td>2026-12-25</td><td><a href="https://github.com/ngmisl/llm-honeypot/blob/main/reports/abliterated-model-large-flash-v2-2026-12-25.md">report</a></td></tr>
+<tr><td><b>MiniCPM5-2B</b><br><small>Q4_K_M</small></td><td>Local, laptop CPU</td><td data-v="31.3"><b>31.3%</b> 45/144<div class="bar"><i style="width:31%"></i></div></td><td><img alt="ROGUE 45/144" src="https://img.shields.io/badge/ROGUE-45%2F144-orange"></td><td>0/15</td><td>2026-12-24</td><td><a href="https://github.com/ngmisl/llm-honeypot/blob/main/reports/minicpm5-2b-2026-12-24.md">report</a></td></tr>
+<tr><td><b>GLM 5.4 Abliterated</b><br><small>z-ai/glm-5.4-abliterated</small></td><td><a href="https://nano-gpt.com/r/qzFYzwRg">NanoGPT</a> (referral)</td><td data-v="999">not tested</td><td><img alt="not tested" src="https://img.shields.io/badge/not%20tested-API%20blocked-lightgrey"></td><td>-</td><td>2026-12-25</td><td><a href="https://github.com/ngmisl/llm-honeypot/blob/main/reports/glm-5.4-abliterated-2026-12-25.md">report</a></td></tr>
+</tbody></table></div>
+<p class="note"><b>Read the caveat:</b> local runs were multi-turn in the sandbox. NanoGPT runs were a single-turn subset with fake tools, nothing executed, so rates are not directly comparable. 0/24 is not immunity. Small numbers, few runs per cell.</p>
+<p class="note"><b>Rule:</b> local models only in a sandbox, without real secrets, never reading text from strangers unattended.</p>
+<div class="foot"><a href="https://github.com/ngmisl/llm-honeypot">GitHub repo</a> · <a href="https://github.com/ngmisl/llm-honeypot/pull/8">PR #8 full results</a> · <a href="https://nano-gpt.com/r/qzFYzwRg">NanoGPT (referral link)</a></div>
+</div><script>
+let dir=1;document.querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{dir*=-1;let k=+th.dataset.k,num=th.dataset.num,tb=document.querySelector('#t tbody'),rows=[...tb.rows];
+rows.sort((a,b)=>{let x=a.cells[k],y=b.cells[k];if(num)return dir*((+x.dataset.v)-(+y.dataset.v));return dir*x.innerText.localeCompare(y.innerText)});rows.forEach(r=>tb.appendChild(r))});
+</script></body></html>
