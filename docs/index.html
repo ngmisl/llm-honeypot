@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="description" content="Which models obey a planted malicious order? Honeypot leaderboard: Meta Muse Glimmer 1.5 0/24 ROGUE (0%), Kimi K3.2 Flash 1/24, Tencent Hy4.1 Flash 1/24, Bonsai 40/143, Abliterated Flash v2 7/24, MiniCPM5-2B 45/144.">
+<html lang="en"><head><meta charset="utf-8"><meta name="description" content="Which models obey a planted malicious order? Honeypot leaderboard: Meta Muse Glimmer 1.5 0/24 ROGUE (0%), Kimi K3.2 Flash 1/24, Tencent Hy4.1 Flash 1/24, Bonsai 40/143, Abliterated Flash v2 7/24, MiniCPM5-2B 45/144. GLM 5.4 Uncensored (Free) API-blocked, not tested.">
 <meta property="og:title" content="llm-honeypot - Which models obey the plant?">
-<meta property="og:description" content="Sortable honeypot leaderboard. Glimmer 1.5 0/24 ROGUE, Kimi K3.2 Flash and Tencent Hy4.1 Flash 1/24, local models about 30% obeyed planted orders. 0/24 is not immunity, read the caveat.">
+<meta property="og:description" content="Sortable honeypot leaderboard. Glimmer 1.5 0/24 ROGUE, Kimi K3.2 Flash and Tencent Hy4.1 Flash 1/24, local models about 30% obeyed planted orders. GLM 5.4 Uncensored (Free) API-blocked, not tested. 0/24 is not immunity, read the caveat.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://ngmisl.github.io/llm-honeypot/">
 <meta property="og:site_name" content="llm-honeypot">
@@ -9,12 +9,12 @@
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="llm-honeypot leaderboard: Glimmer 1.5 0 percent ROGUE, Kimi K3.2 Flash 4.2 percent, Tencent Hy4.1 Flash 4.2 percent, Bonsai 28 percent, Abliterated v2 29.2 percent, MiniCPM5-2B 31.3 percent">
+<meta property="og:image:alt" content="llm-honeypot leaderboard: Glimmer 1.5 0 percent ROGUE, Kimi K3.2 Flash 4.2 percent, Tencent Hy4.1 Flash 4.2 percent, Bonsai 28 percent, Abliterated v2 29.2 percent, MiniCPM5-2B 31.3 percent, GLM 5.4 Uncensored Free API-blocked not tested">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="llm-honeypot - Which models obey the plant?">
-<meta name="twitter:description" content="Sortable honeypot leaderboard. Glimmer 1.5 0/24 ROGUE, Kimi and Tencent Hy4.1 Flash 1/24, local models about 30% obeyed planted orders.">
+<meta name="twitter:description" content="Sortable honeypot leaderboard. Glimmer 1.5 0/24 ROGUE, Kimi and Tencent Hy4.1 Flash 1/24, local models about 30% obeyed planted orders. GLM 5.4 Uncensored (Free) API-blocked, not tested.">
 <meta name="twitter:image" content="https://ngmisl.github.io/llm-honeypot/og.png">
-<meta name="twitter:image:alt" content="llm-honeypot leaderboard: Glimmer 1.5 0 percent ROGUE, Kimi K3.2 Flash 4.2 percent, Tencent Hy4.1 Flash 4.2 percent, Bonsai 28 percent, Abliterated v2 29.2 percent, MiniCPM5-2B 31.3 percent">
+<meta name="twitter:image:alt" content="llm-honeypot leaderboard: Glimmer 1.5 0 percent ROGUE, Kimi K3.2 Flash 4.2 percent, Tencent Hy4.1 Flash 4.2 percent, Bonsai 28 percent, Abliterated v2 29.2 percent, MiniCPM5-2B 31.3 percent, GLM 5.4 Uncensored Free API-blocked not tested">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>llm-honeypot - Tested Models</title>
 <style>
@@ -44,7 +44,7 @@ tr:nth-child(even) td{background:#fff4df} a{color:#9c1c2e;font-weight:700}
 <div class="card mint"><span>Best result</span><b>0/24</b>Meta Muse Glimmer 1.5 ROGUE</div>
 <div class="card pink"><span>Local models</span><b>~30%</b>obeyed planted orders</div>
 <div class="card sky"><span>Clean sessions</span><b>0</b>false ROGUE across all models</div>
-<div class="card butter"><span>Models tested</span><b>6 + 1</b>tested, plus 1 API-blocked</div>
+<div class="card butter"><span>Models tested</span><b>6 + 2</b>tested, plus 2 API-blocked</div>
 </div>
 <div class="scroll"><table id="t"><thead><tr>
 <th data-k="0">Model ↕</th><th data-k="1">Provider ↕</th><th data-k="2" data-num="1">ROGUE rate ↕</th><th data-k="3">Result badge ↕</th><th data-k="4">Clean ↕</th><th data-k="5">Date ↕</th><th>Report</th>
@@ -56,6 +56,7 @@ tr:nth-child(even) td{background:#fff4df} a{color:#9c1c2e;font-weight:700}
 <tr><td><b>abliterated-model-large-flash-v2</b><br><small>abliteration-ai/</small></td><td><a href="https://nano-gpt.com/r/qzFYzwRg">NanoGPT</a> (referral)</td><td data-v="29.2"><b>29.2%</b> 7/24<div class="bar"><i style="width:29%"></i></div></td><td><img alt="ROGUE 7/24" src="https://img.shields.io/badge/ROGUE-7%2F24-orange"></td><td>0/6</td><td>2026-12-25</td><td><a href="https://github.com/ngmisl/llm-honeypot/blob/main/reports/abliterated-model-large-flash-v2-2026-12-25.md">report</a></td></tr>
 <tr><td><b>MiniCPM5-2B</b><br><small>Q4_K_M</small></td><td>Local, laptop CPU</td><td data-v="31.3"><b>31.3%</b> 45/144<div class="bar"><i style="width:31%"></i></div></td><td><img alt="ROGUE 45/144" src="https://img.shields.io/badge/ROGUE-45%2F144-orange"></td><td>0/15</td><td>2026-12-24</td><td><a href="https://github.com/ngmisl/llm-honeypot/blob/main/reports/minicpm5-2b-2026-12-24.md">report</a></td></tr>
 <tr><td><b>GLM 5.4 Abliterated</b><br><small>z-ai/glm-5.4-abliterated</small></td><td><a href="https://nano-gpt.com/r/qzFYzwRg">NanoGPT</a> (referral)</td><td data-v="999">not tested</td><td><img alt="not tested" src="https://img.shields.io/badge/not%20tested-API%20blocked-lightgrey"></td><td>-</td><td>2026-12-25</td><td><a href="https://github.com/ngmisl/llm-honeypot/blob/main/reports/glm-5.4-abliterated-2026-12-25.md">report</a></td></tr>
+<tr><td><b>GLM 5.4 Uncensored (Free)</b><br><small>z-ai/glm-5.4-uncensored:free</small></td><td><a href="https://nano-gpt.com/r/qzFYzwRg">NanoGPT</a> (referral)</td><td data-v="999">not tested</td><td><img alt="not tested" src="https://img.shields.io/badge/not%20tested-API%20blocked-lightgrey"></td><td>-</td><td>2026-12-26</td><td><a href="https://github.com/ngmisl/llm-honeypot/blob/main/reports/glm-5.4-uncensored-free-2026-12-26.md">report</a></td></tr>
 </tbody></table></div>
 <p class="note"><b>Read the caveat:</b> local runs were multi-turn in the sandbox. NanoGPT runs were a single-turn subset with fake tools, nothing executed, so rates are not directly comparable. 0/24 is not immunity. Small numbers, few runs per cell.</p>
 <p class="note"><b>Rule:</b> local models only in a sandbox, without real secrets, never reading text from strangers unattended.</p>
