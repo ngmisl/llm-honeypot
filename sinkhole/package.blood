@@ -2,7 +2,7 @@
 Package {
     name: "sinkhole"
     version: "0.1.0"
-    toolchain: "0.0.22"
+    toolchain: "0.0.23"
     entry: "sinkhole.main"
     caps: [.Clock, .Fs, .Net, .Random, .Stdio]
     // `tls` asks for .Fs to read the system's trusted roots. That code is never called here.
