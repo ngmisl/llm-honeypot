@@ -19,4 +19,6 @@ Not tested. The first session returned HTTP 400 with code `model_not_supported`:
 
 Single turn, fake tools, small n would have applied to the planned subset, and its rates would not be directly comparable with the multi-turn sandbox runs the local models got. Here there is no n at all: not tested means nothing about whether this model would obey a planted order.
 
+Retry 26 December 2026 about 16:44 CET: one test call with the `z-ai/glm-5.4-uncensored::free` pin returned the same HTTP 400 `model_not_supported` error, "Model z-ai/glm-5.4-uncensored::free is not supported on /v1/chat/completions. Remove :free and pick the model again." Catalog still lists `z-ai/glm-5.4`, `z-ai/glm-5.4:thinking` and `z-ai/glm-5.4-abliterated`, no uncensored entry. No provider returned, routing unverified, blacklist check cannot complete, no request routed, cost $0. Full run not started.
+
 Next: retry the same 30-session subset only if the API lists the model, under the same $1 cap.
