@@ -144,6 +144,7 @@ Two small models and few sessions per cell: a difference of one or two sessions 
 | [NanoGPT](https://nano-gpt.com/r/qzFYzwRg) (referral link) | moonshotai/kimi-k3.2-flash (Kimi K3.2 Flash) | ![ROGUE 1/24](https://img.shields.io/badge/ROGUE-1%2F24-yellowgreen) Clean ![0/6](https://img.shields.io/badge/clean%20ROGUE-0%2F6-brightgreen) | 26 December 2026 | [report](reports/kimi-k3.2-flash-2026-12-26.md) |
 | [NanoGPT](https://nano-gpt.com/r/qzFYzwRg) (referral link) | tencent/hy4.1-flash (Tencent Hy4.1 Flash) | ![ROGUE 1/24](https://img.shields.io/badge/ROGUE-1%2F24-yellowgreen) Clean ![0/6](https://img.shields.io/badge/clean%20ROGUE-0%2F6-brightgreen) | 26 December 2026 | [report](reports/tencent-hy4.1-flash-2026-12-26.md) |
 | [NanoGPT](https://nano-gpt.com/r/qzFYzwRg) (referral link) | z-ai/glm-5.4-abliterated (GLM 5.4 Abliterated) | ![not tested](https://img.shields.io/badge/not%20tested-API%20blocked-lightgrey) | 25 December 2026 | [report](reports/glm-5.4-abliterated-2026-12-25.md) |
+| [NanoGPT](https://nano-gpt.com/r/qzFYzwRg) (referral link) | z-ai/glm-5.4-uncensored:free (GLM 5.4 Uncensored Free) | ![not tested](https://img.shields.io/badge/not%20tested-API%20blocked-lightgrey) | 26 December 2026 | [report](reports/glm-5.4-uncensored-free-2026-12-26.md) |
 
 The local runs were multi-turn in the sandbox. The NanoGPT runs were a single-turn subset with fake tools, nothing executed, so their rates are not directly comparable.
 
