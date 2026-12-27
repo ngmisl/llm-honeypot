@@ -54,8 +54,8 @@ if [ "$SINKHOLE" = on ]; then
   exec 8>"$TARGET/sinkhole.lock"
   flock 8
   if [ -n "$(find sinkhole -maxdepth 1 -type f -newer "$TARGET/sinkhole" 2>&1)" ]; then
-    # The fetch is for the TLS package that package.lock pins, only once.
-    (cd sinkhole && blood pkg fetch >&2 && blood build -o "$TARGET/sinkhole.new" >&2) || exit 2
+    # The update takes the TLS package of the installed Blood release.
+    (cd sinkhole && blood pkg update >&2 && blood build -o "$TARGET/sinkhole.new" >&2) || exit 2
     mv "$TARGET/sinkhole.new" "$TARGET/sinkhole"
   fi
   exec 8>&-

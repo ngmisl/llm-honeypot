@@ -4,3 +4,6 @@
 *.gguf
 __pycache__/
 .blood/
+
+# Blood writes it anew for its latest release.
+/sinkhole/package.lock

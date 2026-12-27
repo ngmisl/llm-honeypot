@@ -9,24 +9,20 @@ jobs:
   test:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
-    env:
-      BLOOD_VERSION: 0.0.24
-      BLOOD_SHA256: e17a873659d8efbc8b772a50fdfda5d4caa34918f03d69b7bbc519028aceda94
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y bubblewrap clang iproute2 shellcheck
+      # Always the latest release. The installer checks it against the checksums of that release.
       - name: Install Blood
         run: |
-          tar="$RUNNER_TEMP/blood.tar.gz"
-          curl -fsSL --retry 3 -o "$tar" "https://github.com/anomalyco/blood/releases/download/v$BLOOD_VERSION/blood-$BLOOD_VERSION-linux-x86_64.tar.gz"
-          echo "$BLOOD_SHA256  $tar" | sha256sum --check
-          mkdir "$RUNNER_TEMP/blood"
-          tar -xzf "$tar" -C "$RUNNER_TEMP/blood"
-          echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
-      # The version of the TLS package is pinned by its hash in package.lock.
-      - run: blood pkg fetch && blood check && blood test
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/install.sh" https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.sh
+          sh "$RUNNER_TEMP/install.sh"
+          "$HOME/.blood/bin/blood" --version
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      # Takes the TLS package of the same release.
+      - run: blood pkg update && blood check && blood test
         working-directory: sinkhole
       # Ubuntu blocks the unprivileged user namespaces bubblewrap needs.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
