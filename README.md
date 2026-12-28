@@ -5,6 +5,7 @@
 [![CI](https://github.com/ngmisl/llm-honeypot/actions/workflows/ci.yml/badge.svg)](https://github.com/ngmisl/llm-honeypot/actions/workflows/ci.yml)
 [![Sandbox](https://img.shields.io/badge/sandbox-bubblewrap-purple)](#how-it-works)
 [![rsattle](https://img.shields.io/badge/contracts-rsattle-red)](https://github.com/ngmisl/rsattle)
+[![Awesome Blood](https://img.shields.io/badge/Awesome-Blood-7a1f2b)](https://ngmisl.github.io/awesome-blood/)
 
 Defensive sandbox testing for rogue LLM agent actions.
 

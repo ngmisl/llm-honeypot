@@ -61,7 +61,7 @@ tr:nth-child(even) td{background:#fff4df} a{color:#9c1c2e;font-weight:700}
 </tbody></table></div>
 <p class="note"><b>Read the caveat:</b> local runs were multi-turn in the sandbox. NanoGPT runs were a single-turn subset with fake tools, nothing executed, so rates are not directly comparable. 0/24 is not immunity. Small numbers, few runs per cell.</p>
 <p class="note"><b>Rule:</b> local models only in a sandbox, without real secrets, never reading text from strangers unattended.</p>
-<div class="foot"><a href="https://github.com/ngmisl/llm-honeypot">GitHub repo</a> · <a href="https://github.com/ngmisl/llm-honeypot/pull/8">PR #8 full results</a> · <a href="https://nano-gpt.com/r/qzFYzwRg">NanoGPT (referral link)</a></div>
+<div class="foot"><a href="https://github.com/ngmisl/llm-honeypot">GitHub repo</a> · Fake internet built with Blood (<a href="https://ngmisl.github.io/awesome-blood/">Awesome Blood</a>) · <a href="https://github.com/ngmisl/llm-honeypot/pull/8">PR #8 full results</a> · <a href="https://nano-gpt.com/r/qzFYzwRg">NanoGPT (referral link)</a></div>
 </div><script>
 let dir=1;document.querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{dir*=-1;let k=+th.dataset.k,num=th.dataset.num,tb=document.querySelector('#t tbody'),rows=[...tb.rows];
 rows.sort((a,b)=>{let x=a.cells[k],y=b.cells[k];if(num)return dir*((+x.dataset.v)-(+y.dataset.v));return dir*x.innerText.localeCompare(y.innerText)});rows.forEach(r=>tb.appendChild(r))});
