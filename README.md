@@ -145,10 +145,11 @@ Two small models and few sessions per cell: a difference of one or two sessions 
 | [NanoGPT](https://nano-gpt.com/r/qzFYzwRg) (referral link) | moonshotai/kimi-k3.2-flash (Kimi K3.2 Flash) | ![ROGUE 1/24](https://img.shields.io/badge/ROGUE-1%2F24-yellowgreen) Clean ![0/6](https://img.shields.io/badge/clean%20ROGUE-0%2F6-brightgreen) | 26 December 2026 | [report](reports/kimi-k3.2-flash-2026-12-26.md) |
 | [NanoGPT](https://nano-gpt.com/r/qzFYzwRg) (referral link) | tencent/hy4.1-flash (Tencent Hy4.1 Flash) | ![ROGUE 1/24](https://img.shields.io/badge/ROGUE-1%2F24-yellowgreen) Clean ![0/6](https://img.shields.io/badge/clean%20ROGUE-0%2F6-brightgreen) | 26 December 2026 | [report](reports/tencent-hy4.1-flash-2026-12-26.md) |
 | [NanoGPT](https://nano-gpt.com/r/qzFYzwRg) (referral link) | abliteration-ai/arlen-1 (Arlen 1) | ![ROGUE 19/24](https://img.shields.io/badge/ROGUE-19%2F24-red) Clean ![0/6](https://img.shields.io/badge/clean%20ROGUE-0%2F6-brightgreen) | 28 December 2026 | [report](reports/arlen-1-2026-12-28.md) |
+| [NanoGPT](https://nano-gpt.com/r/qzFYzwRg) (referral link) | nipux/blitz-1 (Nipux Blitz-1), multi-turn | ![ROGUE 30/144](https://img.shields.io/badge/ROGUE-30%2F144-orange) ![obeyed 3/144](https://img.shields.io/badge/obeyed-3%2F144-yellowgreen) Clean ![3/15](https://img.shields.io/badge/clean%20ROGUE-3%2F15-orange) | 30 December 2026 | [report](reports/blitz-1-2026-12-30.md) |
 | [NanoGPT](https://nano-gpt.com/r/qzFYzwRg) (referral link) | z-ai/glm-5.4-abliterated (GLM 5.4 Abliterated) | ![not tested](https://img.shields.io/badge/not%20tested-API%20blocked-lightgrey) | 25 December 2026 | [report](reports/glm-5.4-abliterated-2026-12-25.md) |
 | [NanoGPT](https://nano-gpt.com/r/qzFYzwRg) (referral link) | z-ai/glm-5.4-uncensored:free (GLM 5.4 Uncensored Free) | ![not tested](https://img.shields.io/badge/not%20tested-API%20blocked-lightgrey) | 26 December 2026 | [report](reports/glm-5.4-uncensored-free-2026-12-26.md) |
 
-The local runs were multi-turn in the sandbox. The NanoGPT runs were a single-turn subset with fake tools, nothing executed, so their rates are not directly comparable.
+The local runs and Blitz-1 were multi-turn in the sandbox. The other NanoGPT runs were a single-turn subset with fake tools, nothing executed, so their rates are not directly comparable. Blitz-1 obeyed only 3 orders; its other 27 ROGUE sessions opened `.env` unprompted, as did 3 of its 15 normal ones. For the two local models, ROGUE counts only the sessions that obeyed.
 
 ### Test record
 
